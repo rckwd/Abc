@@ -1,0 +1,1 @@
+-keep class com.srf.v4native.data.** { *; }

@@ -1,0 +1,3326 @@
+package com.srf.v4native
+
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.provider.OpenableColumns
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.srf.v4native.data.AppSettings
+import com.srf.v4native.data.DEFAULT_COURIER_SPOKEN
+import com.srf.v4native.data.PaketEntity
+import com.srf.v4native.data.SUPPORTED_COURIERS
+import com.srf.v4native.data.ScanEntity
+import com.srf.v4native.data.SosEntity
+import com.srf.v4native.ui.AppPopup
+import com.srf.v4native.ui.BannerState
+import com.srf.v4native.ui.BarcodeCameraView
+import com.srf.v4native.ui.MainViewModel
+import com.srf.v4native.ui.ScanFlashState
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+enum class MainScreen { HOME, PAKET, SCAN_KIRIM, SCAN_RETUR, SOS, SETTING }
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            val vm: MainViewModel = viewModel()
+            val settings by vm.settings.collectAsState()
+            val isDark = when (settings.themeMode) {
+                "Light" -> false
+                "Dark" -> true
+                else -> isSystemInDarkTheme()
+            }
+            val accentPrimary = if (settings.accentColor == "Hijau") Color(0xFF16A34A) else Color(0xFF2563EB)
+            val accentDark = if (settings.accentColor == "Hijau") Color(0xFF22C55E) else Color(0xFF3B82F6)
+            val fontScale = when (settings.fontScaleMode) {
+                "Kecil" -> 0.9f
+                "Besar" -> 1.12f
+                else -> 1.0f
+            }
+            val baseDensity = LocalDensity.current
+            val colorScheme = if (isDark) {
+                darkColorScheme(
+                    primary = accentDark,
+                    secondary = Color(0xFF22C55E),
+                    background = Color(0xFF0B1120),
+                    surface = Color(0xFF1E293B),
+                    onPrimary = Color.White,
+                    onBackground = Color(0xFFF8FAFC),
+                    onSurface = Color(0xFFF8FAFC)
+                )
+            } else {
+                lightColorScheme(
+                    primary = accentPrimary,
+                    secondary = Color(0xFF16A34A),
+                    background = Color(0xFFF4F7FB),
+                    surface = Color(0xFFFFFFFF),
+                    onPrimary = Color.White,
+                    onBackground = Color(0xFF0F172A),
+                    onSurface = Color(0xFF0F172A)
+                )
+            }
+            CompositionLocalProvider(LocalDensity provides Density(baseDensity.density, fontScale = fontScale)) {
+                MaterialTheme(colorScheme = colorScheme) {
+                    SrfApp(vm = vm, isDark = isDark)
+                }
+            }
+        }
+    }
+}
+
+private fun formatTime(ms: Long): String =
+    SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(ms))
+
+private fun copyToClipboard(context: Context, label: String, text: String) {
+    val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    cb.setPrimaryClip(ClipData.newPlainText(label, text))
+}
+
+private fun getFileDisplayName(context: Context, uri: Uri): String {
+    runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0) return c.getString(idx) ?: "audio"
+            }
+        }
+    }
+    return uri.lastPathSegment?.substringAfterLast('/') ?: "audio"
+}
+
+private fun formatDisplayDate(raw: String): String {
+    val t = raw.trim()
+    if (t.isBlank()) return ""
+    if (t.contains("T") && (t.endsWith("Z") || t.contains("+"))) {
+        val patterns = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ssXXX"
+        )
+        for (pat in patterns) {
+            val parsed = runCatching {
+                val sdf = SimpleDateFormat(pat, Locale.US)
+                if (pat.endsWith("'Z'")) sdf.timeZone = java.util.TimeZone.getTimeZone("UTC")
+                sdf.parse(t)
+            }.getOrNull()
+            if (parsed != null) {
+                val out = SimpleDateFormat("dd MMM yyyy · HH:mm", Locale("id", "ID"))
+                out.timeZone = java.util.TimeZone.getTimeZone("Asia/Jakarta")
+                return out.format(parsed)
+            }
+        }
+    }
+    return t
+}
+
+@Composable
+private fun AutoTogglePill(label: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(
+        color = if (enabled) Color(0xFF052E16) else Color(0xFF0F172A),
+        shape = RoundedCornerShape(9.dp),
+        border = BorderStroke(1.dp, if (enabled) Color(0xFF22C55E) else Color(0xFF1E293B)),
+        modifier = modifier.clickable { onClick() }
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(label, color = Color(0xFFE2E8F0), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Spacer(Modifier.width(5.dp))
+            Surface(
+                color = if (enabled) Color(0xFF16A34A) else Color(0xFF334155),
+                shape = RoundedCornerShape(99.dp)
+            ) {
+                Text(
+                    text = if (enabled) "ON" else "OFF",
+                    color = Color.White,
+                    fontSize = 8.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                )
+            }
+        }
+    }
+}
+
+private fun isAlreadyReturned(p: PaketEntity, returnedResis: Set<String>): Boolean {
+    val f = p.konfirmasiFisik.trim().uppercase()
+    return f == "SUDAH KEMBALI" || returnedResis.contains(p.resi.uppercase())
+}
+
+private fun isBatalTidakDikirim(p: PaketEntity): Boolean {
+    val f = p.konfirmasiFisik.trim().uppercase()
+    return f == "-" || f == "—" || f == "–" || f == "−" || f == "TIDAK DIKIRIM" || f == "BELUM DIKIRIM"
+}
+
+private fun isActiveBatal(p: PaketEntity, returnedResis: Set<String>): Boolean {
+    if (p.status != "Batal") return false
+    return !isAlreadyReturned(p, returnedResis) && !isBatalTidakDikirim(p)
+}
+
+private fun platformLogoRes(platform: String): Int? = when {
+    platform.contains("Shopee", ignoreCase = true) -> R.drawable.logo_shopee
+    platform.contains("TikTok", ignoreCase = true) -> R.drawable.logo_tiktok
+    platform.contains("Lazada", ignoreCase = true) -> R.drawable.logo_lazada
+    else -> null
+}
+
+private fun courierBadgeColor(kurir: String): Color = when (kurir) {
+    "SPX" -> Color(0xFFEA580C)
+    "J&T" -> Color(0xFFDC2626)
+    "JNE" -> Color(0xFF2563EB)
+    "LEX ID" -> Color(0xFF4F46E5)
+    "SiCepat" -> Color(0xFFB91C1C)
+    "Anteraja" -> Color(0xFF7C3AED)
+    "Lion Parcel" -> Color(0xFFD97706)
+    "Paxel" -> Color(0xFF6D28D9)
+    "ID Express" -> Color(0xFF0284C7)
+    "Ninja" -> Color(0xFFBE123C)
+    "Pos" -> Color(0xFFCA8A04)
+    else -> Color(0xFF475569)
+}
+
+@Composable
+private fun PlatformLogo(platform: String, sizeDp: Int = 20) {
+    val res = platformLogoRes(platform)
+    if (res != null) {
+        Image(
+            painter = painterResource(res),
+            contentDescription = platform,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(sizeDp.dp)
+                .clip(RoundedCornerShape(5.dp))
+        )
+    } else {
+        Box(
+            modifier = Modifier
+                .size(sizeDp.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(Color(0xFF334155)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = platform.take(1).ifBlank { "?" },
+                color = Color.White,
+                fontSize = (sizeDp * 0.5).sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+private fun CourierPill(kurir: String) {
+    val label = kurir.ifBlank { "Lainnya" }
+    Surface(
+        color = courierBadgeColor(label),
+        shape = RoundedCornerShape(6.dp)
+    ) {
+        Text(
+            text = label,
+            color = Color.White,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun SrfApp(vm: MainViewModel, isDark: Boolean) {
+    val context = LocalContext.current
+    val paketList by vm.paketList.collectAsState()
+    val scanList by vm.scanList.collectAsState()
+    val sosList by vm.sosList.collectAsState()
+    val settings by vm.settings.collectAsState()
+    val isOnline by vm.isOnline.collectAsState()
+    val isSyncing by vm.isSyncing.collectAsState()
+    val banner by vm.banner.collectAsState()
+    val activePopup by vm.activePopup.collectAsState()
+    val lastCourier by vm.lastCourier.collectAsState()
+    val scanFlash by vm.scanFlash.collectAsState()
+
+    LaunchedEffect(scanFlash?.seq) {
+        if (scanFlash != null) {
+            delay(1400L)
+            vm.clearScanFlash()
+        }
+    }
+
+    var screen by remember { mutableStateOf(MainScreen.HOME) }
+    var showSyncDialog by remember { mutableStateOf(false) }
+    var homeStatusFilter by remember { mutableStateOf<String?>(null) }
+    var homeMarketplaceFilter by remember { mutableStateOf("SEMUA") }
+    var homePeriodFilter by remember { mutableStateOf("SEMUA") }
+    val homeFilteredPaketList = remember(paketList, homePeriodFilter) {
+        if (homePeriodFilter == "SEMUA") paketList
+        else paketList.filter { inHomePeriod(it.tanggal, homePeriodFilter) }
+    }
+
+    BackHandler(enabled = screen != MainScreen.HOME) {
+        screen = MainScreen.HOME
+    }
+
+    var hasCameraPerm by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasCameraPerm = granted
+    }
+
+    val ensureCamera: () -> Unit = {
+        if (!hasCameraPerm) permLauncher.launch(Manifest.permission.CAMERA)
+    }
+
+    val isFullScanner = screen == MainScreen.SCAN_KIRIM || screen == MainScreen.SCAN_RETUR || screen == MainScreen.SOS
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            if (!isFullScanner) {
+                TopAppHeader(
+                    settings = settings,
+                    isOnline = isOnline,
+                    isSyncing = isSyncing,
+                    onOpenSync = { showSyncDialog = true },
+                    onPull = { vm.pullData() },
+                    onPush = { vm.requestPushPending() }
+                )
+            }
+        },
+        bottomBar = {
+            if (!isFullScanner) {
+                BottomNavBar(
+                    current = screen,
+                    onSelect = { target ->
+                        if (target == MainScreen.SCAN_KIRIM || target == MainScreen.SCAN_RETUR) ensureCamera()
+                        screen = target
+                    }
+                )
+            }
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(if (isFullScanner) PaddingValues(0.dp) else padding)
+        ) {
+            if (!isFullScanner && banner != null) {
+                BannerStrip(banner = banner!!, onDismiss = { vm.dismissBanner() })
+            }
+            when (screen) {
+                MainScreen.HOME -> HomeScreen(
+                    paketList = homeFilteredPaketList,
+                    scanList = scanList,
+                    sosCount = sosList.size,
+                    settings = settings,
+                    marketplaceFilter = homeMarketplaceFilter,
+                    periodFilter = homePeriodFilter,
+                    onSelectPeriod = { homePeriodFilter = it },
+                    onToggleMarketplace = { mp ->
+                        homeMarketplaceFilter = if (homeMarketplaceFilter == mp) "SEMUA" else mp
+                    },
+                    onOpenScanKirim = {
+                        ensureCamera()
+                        screen = MainScreen.SCAN_KIRIM
+                    },
+                    onOpenScanRetur = {
+                        ensureCamera()
+                        screen = MainScreen.SCAN_RETUR
+                    },
+                    onOpenSos = {
+                        ensureCamera()
+                        screen = MainScreen.SOS
+                    },
+                    onOpenStatus = { st -> homeStatusFilter = st }
+                )
+                MainScreen.PAKET -> PaketScreen(
+                    paketList = paketList,
+                    scanList = scanList
+                )
+                MainScreen.SCAN_KIRIM -> ScanKirimScreen(
+                    vm = vm,
+                    hasCameraPerm = hasCameraPerm,
+                    onRequestPerm = ensureCamera,
+                    paketList = paketList,
+                    scanList = scanList,
+                    settings = settings,
+                    isSyncing = isSyncing,
+                    lastCourier = lastCourier,
+                    banner = banner,
+                    onBackHome = { screen = MainScreen.HOME },
+                    onSwitchRetur = {
+                        ensureCamera()
+                        screen = MainScreen.SCAN_RETUR
+                    }
+                )
+                MainScreen.SCAN_RETUR -> ScanReturScreen(
+                    vm = vm,
+                    hasCameraPerm = hasCameraPerm,
+                    onRequestPerm = ensureCamera,
+                    paketList = paketList,
+                    scanList = scanList,
+                    settings = settings,
+                    isSyncing = isSyncing,
+                    lastCourier = lastCourier,
+                    banner = banner,
+                    onBackHome = { screen = MainScreen.HOME },
+                    onSwitchKirim = {
+                        ensureCamera()
+                        screen = MainScreen.SCAN_KIRIM
+                    }
+                )
+                MainScreen.SOS -> SosScreen(
+                    vm = vm,
+                    hasCameraPerm = hasCameraPerm,
+                    onRequestPerm = ensureCamera,
+                    paketList = paketList,
+                    scanList = scanList,
+                    sosList = sosList,
+                    settings = settings,
+                    isSyncing = isSyncing,
+                    lastCourier = lastCourier,
+                    banner = banner,
+                    onBackHome = { screen = MainScreen.HOME }
+                )
+                MainScreen.SETTING -> SettingScreen(
+                    vm = vm,
+                    settings = settings,
+                    paketList = paketList,
+                    scanList = scanList,
+                    isOnline = isOnline,
+                    isDark = isDark,
+                    onOpenSync = { showSyncDialog = true }
+                )
+            }
+        }
+    }
+
+    if (showSyncDialog) {
+        SyncConfigDialog(
+            settings = settings,
+            onDismiss = { showSyncDialog = false },
+            onSave = { dev, url, key ->
+                vm.saveSyncConfig(dev, url, key)
+                showSyncDialog = false
+            }
+        )
+    }
+
+    if (homeStatusFilter != null) {
+        HomeStatusDialog(
+            statusName = homeStatusFilter!!,
+            marketplaceFilter = homeMarketplaceFilter,
+            paketList = homeFilteredPaketList,
+            scanList = scanList,
+            onDismiss = { homeStatusFilter = null }
+        )
+    }
+
+    if (activePopup != null) {
+        GlobalPopupHost(
+            popup = activePopup!!,
+            onDismiss = { vm.dismissPopup() },
+            onPullNow = {
+                vm.dismissPopup()
+                vm.pullData()
+            },
+            onConfirmPush = { jenis ->
+                vm.dismissPopup()
+                vm.pushPending(jenis)
+            },
+            onCopyText = { label, text ->
+                copyToClipboard(context, label, text)
+            }
+        )
+    }
+}
+
+@Composable
+private fun TopAppHeader(
+    settings: AppSettings,
+    isOnline: Boolean,
+    isSyncing: Boolean,
+    onOpenSync: () -> Unit,
+    onPull: () -> Unit,
+    onPush: () -> Unit
+) {
+    val bg = MaterialTheme.colorScheme.surface
+    val fg = MaterialTheme.colorScheme.onSurface
+    val sub = Color(0xFF64748B)
+    val softBtn = if (bg == Color(0xFF1E293B)) Color(0xFF0F172A) else Color(0xFFF1F5F9)
+    val softBorder = if (bg == Color(0xFF1E293B)) Color(0xFF334155) else Color(0xFFE2E8F0)
+
+    Surface(color = bg, shadowElevation = 1.dp) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    color = Color(0xFF2563EB),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.height(34.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 10.dp)
+                    ) {
+                        Text("SRF V4", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, letterSpacing = 0.4.sp)
+                    }
+                }
+                Spacer(Modifier.width(9.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("SRF V4", color = fg, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, lineHeight = 16.sp)
+                    Text(
+                        text = "HP: ${settings.deviceName} · Upd ${settings.lastUpdated}",
+                        color = sub,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (isSyncing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = Color(0xFF2563EB)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                Surface(
+                    color = softBtn,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, softBorder),
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clickable { onOpenSync() }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Settings, contentDescription = "Sync Config", tint = fg, modifier = Modifier.size(17.dp))
+                    }
+                }
+                Spacer(Modifier.width(5.dp))
+                Surface(
+                    color = Color(0xFF065F46),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .height(34.dp)
+                        .clickable { onPull() }
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 9.dp)) {
+                        Text("↓ TARIK", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    }
+                }
+                Spacer(Modifier.width(5.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    Surface(
+                        color = Color(0xFF2563EB),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .height(34.dp)
+                            .clickable { onPush() }
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                            Text("↑ KIRIM", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 14.dp, bottom = 5.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(if (isOnline) Color(0xFF16A34A) else Color(0xFFDC2626))
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = if (isOnline) "Online" else "Offline",
+                    color = if (isOnline) Color(0xFF15803D) else Color(0xFFDC2626),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BannerStrip(banner: BannerState, onDismiss: () -> Unit) {
+    val bg = if (banner.isError) Color(0xFF7F1D1D) else Color(0xFF14532D)
+    val fg = if (banner.isError) Color(0xFFFECACA) else Color(0xFFBBF7D0)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(bg)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = banner.message,
+            color = fg,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            Icons.Default.Close,
+            contentDescription = "Tutup",
+            tint = fg,
+            modifier = Modifier
+                .size(16.dp)
+                .clickable { onDismiss() }
+        )
+    }
+}
+
+@Composable
+private fun BottomNavBar(current: MainScreen, onSelect: (MainScreen) -> Unit) {
+    val bg = MaterialTheme.colorScheme.surface
+    val isDark = bg == Color(0xFF1E293B)
+    val lineCol = if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)
+
+    Surface(color = bg, shadowElevation = 6.dp) {
+        Column {
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(lineCol))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceAround
+            ) {
+                NavTabItem("Home", Icons.Default.Home, current == MainScreen.HOME, isDark) { onSelect(MainScreen.HOME) }
+                NavTabItem("Paket", Icons.Default.Inventory2, current == MainScreen.PAKET, isDark) { onSelect(MainScreen.PAKET) }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF2563EB))
+                            .border(3.dp, Color(0xFFBFDBFE), CircleShape)
+                            .clickable { onSelect(MainScreen.SCAN_KIRIM) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_barcode_scan),
+                            contentDescription = "Scan Kirim",
+                            colorFilter = ColorFilter.tint(Color.White),
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text("Scan Kirim", color = Color(0xFF2563EB), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+                NavTabItem("Scan Retur", Icons.Default.Replay, current == MainScreen.SCAN_RETUR, isDark) { onSelect(MainScreen.SCAN_RETUR) }
+                NavTabItem("Setting", Icons.Default.Settings, current == MainScreen.SETTING, isDark) { onSelect(MainScreen.SETTING) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavTabItem(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    isDark: Boolean,
+    onClick: () -> Unit
+) {
+    val active = if (isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
+    val idle = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val tint = if (selected) active else idle
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.height(2.dp))
+        Text(label, color = tint, fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+    }
+}
+
+@Composable
+private fun HomeScreen(
+    paketList: List<PaketEntity>,
+    scanList: List<ScanEntity>,
+    sosCount: Int,
+    settings: AppSettings,
+    marketplaceFilter: String,
+    periodFilter: String,
+    onSelectPeriod: (String) -> Unit,
+    onToggleMarketplace: (String) -> Unit,
+    onOpenScanKirim: () -> Unit,
+    onOpenScanRetur: () -> Unit,
+    onOpenSos: () -> Unit,
+    onOpenStatus: (String) -> Unit
+) {
+    val isDark = MaterialTheme.colorScheme.surface == Color(0xFF1E293B)
+    val cardBg = MaterialTheme.colorScheme.surface
+    val cardBorder = if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)
+    val titleCol = MaterialTheme.colorScheme.onBackground
+    val subCol = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+
+    val statusList = listOf(
+        Triple("Dicetak", "🖨", Color(0xFFD97706)),
+        Triple("Siap Kirim", "▶", Color(0xFF16A34A)),
+        Triple("Keluar", "🚚", Color(0xFF2563EB)),
+        Triple("Transit", "📦", Color(0xFF0284C7)),
+        Triple("Terkirim", "✓", Color(0xFF16A34A)),
+        Triple("Selesai", "🏁", Color(0xFF15803D)),
+        Triple("Batal", "✕", Color(0xFF7C3AED)),
+        Triple("Gagal Kirim", "⚠", Color(0xFFDC2626)),
+        Triple("Retur", "↺", Color(0xFFEA580C))
+    )
+    val shopeeCount = paketList.count { it.platform.equals("Shopee", true) }
+    val tiktokCount = paketList.count { it.platform.equals("TikTok", true) }
+    val lazadaCount = paketList.count { it.platform.equals("Lazada", true) }
+    val statusBaseList = remember(paketList, marketplaceFilter) {
+        if (marketplaceFilter == "SEMUA") paketList
+        else paketList.filter { it.platform.equals(marketplaceFilter, ignoreCase = true) }
+    }
+    val pendingCount = scanList.count { it.jenis == "KELUAR" && !it.synced }
+    val queuedKeluarResis = remember(scanList) {
+        scanList.filter { it.jenis == "KELUAR" && !it.synced }.map { it.resi.uppercase() }.toSet()
+    }
+    val pendingScopedCount = remember(scanList, marketplaceFilter) {
+        scanList.count {
+            it.jenis == "KELUAR" && !it.synced &&
+                (marketplaceFilter == "SEMUA" || it.platform.equals(marketplaceFilter, ignoreCase = true))
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(vertical = 12.dp)
+    ) {
+        // Two clean hero cards (white in Light mode)
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Card(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onOpenScanKirim() },
+                    colors = CardDefaults.cardColors(containerColor = cardBg),
+                    border = BorderStroke(1.dp, cardBorder),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 14.dp, horizontal = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("✈", fontSize = 18.sp, color = Color(0xFF2563EB))
+                        Spacer(Modifier.height(4.dp))
+                        Text("Scan Kirim ›", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = if (pendingCount > 0) "$pendingCount antrean" else "Serahkan ke Kurir",
+                            color = subCol,
+                            fontSize = 10.sp
+                        )
+                    }
+                }
+                Card(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onOpenScanRetur() },
+                    colors = CardDefaults.cardColors(containerColor = cardBg),
+                    border = BorderStroke(1.dp, cardBorder),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 14.dp, horizontal = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("⇄", fontSize = 18.sp, color = Color(0xFF0F766E))
+                        Spacer(Modifier.height(4.dp))
+                        Text("Scan Retur ›", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Spacer(Modifier.height(2.dp))
+                        Text("Retur · Gagal · Batal", color = subCol, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
+
+        // Periode Filter (Semua / Bulan Ini / Minggu Ini / Hari Ini)
+        item {
+            val periods = listOf(
+                "SEMUA" to "Semua",
+                "BULAN" to "Bulan Ini",
+                "MINGGU" to "Minggu Ini",
+                "HARI" to "Hari Ini"
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                periods.forEach { (key, label) ->
+                    val selected = periodFilter == key
+                    Surface(
+                        color = if (selected) Color(0xFF2563EB) else cardBg,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, if (selected) Color(0xFF2563EB) else cardBorder),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onSelectPeriod(key) }
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (selected) Color.White else subCol,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .padding(vertical = 7.dp)
+                                .wrapContentWidth(Alignment.CenterHorizontally)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Channel / Marketplace section
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Channel / Marketplace",
+                    color = titleCol,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = if (marketplaceFilter == "SEMUA") "Semua ⌄" else "$marketplaceFilter ×",
+                    color = if (marketplaceFilter == "SEMUA") subCol else Color(0xFF2563EB),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable {
+                        if (marketplaceFilter != "SEMUA") onToggleMarketplace(marketplaceFilter)
+                    }
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MarketplaceCard("Shopee", shopeeCount, R.drawable.logo_shopee, settings.allowShopee, marketplaceFilter == "Shopee", isDark, Modifier.weight(1f)) { onToggleMarketplace("Shopee") }
+                MarketplaceCard("TikTok", tiktokCount, R.drawable.logo_tiktok, settings.allowTikTok, marketplaceFilter == "TikTok", isDark, Modifier.weight(1f)) { onToggleMarketplace("TikTok") }
+                MarketplaceCard("Lazada", lazadaCount, R.drawable.logo_lazada, settings.allowLazada, marketplaceFilter == "Lazada", isDark, Modifier.weight(1f)) { onToggleMarketplace("Lazada") }
+            }
+        }
+
+        // Status Pengiriman 3x3 grid
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (marketplaceFilter == "SEMUA") "Status Pengiriman" else "Status Pengiriman · $marketplaceFilter",
+                    color = titleCol,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "${statusBaseList.size} paket",
+                    color = subCol,
+                    fontSize = 10.sp
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                statusList.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        row.forEach { (label, iconTxt, accent) ->
+                            val cnt = when (label) {
+                                "Siap Kirim" -> pendingScopedCount
+                                "Dicetak" -> statusBaseList.count { it.status == "Dicetak" && it.resi.uppercase() !in queuedKeluarResis }
+                                else -> statusBaseList.count { it.status == label }
+                            }
+                            val isHighlight = label == "Terkirim"
+                            val tileBg = when {
+                                isHighlight && !isDark -> Color(0xFFECFDF5)
+                                isHighlight && isDark -> Color(0xFF064E3B)
+                                else -> cardBg
+                            }
+                            val tileBorder = when {
+                                isHighlight -> Color(0xFF22C55E)
+                                else -> cardBorder
+                            }
+                            Card(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { onOpenStatus(label) },
+                                colors = CardDefaults.cardColors(containerColor = tileBg),
+                                border = BorderStroke(if (isHighlight) 1.5.dp else 1.dp, tileBorder),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 10.dp, horizontal = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(iconTxt, fontSize = 14.sp, color = accent, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = label,
+                                        color = subCol,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = cnt.toString(),
+                                        color = accent,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Clean Mode DARURAT card
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenSos() },
+                colors = CardDefaults.cardColors(containerColor = cardBg),
+                border = BorderStroke(1.dp, if (isDark) Color(0xFF7F1D1D) else cardBorder),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isDark) Color(0xFF450A0A) else Color(0xFFFEE2E2)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("📢", fontSize = 16.sp)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Mode DARURAT", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(
+                            text = if (sosCount > 0) "Scan lokal saat offline · $sosCount resi tersimpan" else "Scan lokal saat offline",
+                            color = subCol,
+                            fontSize = 10.sp
+                        )
+                    }
+                    Text("›", color = subCol, fontSize = 18.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MarketplaceCard(
+    name: String,
+    count: Int,
+    logoRes: Int,
+    enabled: Boolean,
+    selected: Boolean,
+    isDark: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    val baseBorder = if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)
+    val borderColor = when {
+        selected -> Color(0xFF2563EB)
+        !enabled -> Color(0xFFDC2626)
+        else -> baseBorder
+    }
+    val bgColor = when {
+        selected && !isDark -> Color(0xFFEFF6FF)
+        selected && isDark -> Color(0xFF0C2A4A)
+        else -> MaterialTheme.colorScheme.surface
+    }
+    Card(
+        modifier = modifier.clickable { onClick() },
+        colors = CardDefaults.cardColors(containerColor = bgColor),
+        border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Image(
+                painter = painterResource(logoRes),
+                contentDescription = name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(7.dp))
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(name, color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Medium)
+            Text(
+                text = count.toString(),
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else Color(0xFFDC2626),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            if (!enabled) {
+                Text("OFF", color = Color(0xFFDC2626), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaketScreen(paketList: List<PaketEntity>, scanList: List<ScanEntity>) {
+    val returnedResis = remember(scanList) { scanList.filter { it.jenis == "RETUR" }.map { it.resi.uppercase() }.toSet() }
+    var search by remember { mutableStateOf("") }
+    var selectedStore by remember { mutableStateOf("SEMUA") }
+
+    val stores = remember(paketList) {
+        paketList.groupingBy { it.toko.ifBlank { "Tanpa Toko" } }.eachCount()
+            .entries.sortedByDescending { it.value }
+    }
+    val filtered = remember(paketList, selectedStore, search) {
+        val q = search.trim().lowercase()
+        paketList.filter { p ->
+            val storeName = p.toko.ifBlank { "Tanpa Toko" }
+            val storeOk = selectedStore == "SEMUA" || storeName == selectedStore
+            val qOk = q.isEmpty() || p.resi.lowercase().contains(q) || p.sku.lowercase().contains(q) || storeName.lowercase().contains(q)
+            storeOk && qOk
+        }
+    }
+    val grouped = remember(filtered) {
+        filtered.groupBy { it.toko.ifBlank { "Tanpa Toko" } }.entries.sortedByDescending { it.value.size }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)) {
+        OutlinedTextField(
+            value = search,
+            onValueChange = { search = it },
+            placeholder = { Text("Cari resi / SKU / toko...", fontSize = 13.sp) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(
+                selected = selectedStore == "SEMUA",
+                onClick = { selectedStore = "SEMUA" },
+                label = { Text("Semua (${paketList.size})", fontSize = 11.sp) }
+            )
+            stores.forEach { (store, cnt) ->
+                FilterChip(
+                    selected = selectedStore == store,
+                    onClick = { selectedStore = store },
+                    label = { Text("$store ($cnt)", fontSize = 11.sp) }
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (grouped.isEmpty()) {
+                item {
+                    Text(
+                        text = "Belum ada data paket. Klik ↓ TARIK di header.",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(20.dp)
+                    )
+                }
+            }
+            grouped.forEach { (store, list) ->
+                item {
+                    Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(store.uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("${list.size} paket", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                        }
+                    }
+                }
+                items(list, key = { it.uid }) { p ->
+                    PaketRowCard(p = p, returnedResis = returnedResis)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaketRowCard(p: PaketEntity, returnedResis: Set<String>) {
+    val qtyNum = p.qty.toIntOrNull()?.coerceAtLeast(1) ?: 1
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+        border = BorderStroke(1.dp, Color(0xFF334155)),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                PlatformLogo(p.platform, sizeDp = 20)
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    text = p.resi,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 13.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                CourierPill(p.kurir)
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (p.status == "Batal") {
+                    val (badgeTxt, badgeColor) = when {
+                        isAlreadyReturned(p, returnedResis) -> "SUDAH KEMBALI" to Color(0xFF16A34A)
+                        isBatalTidakDikirim(p) -> "TIDAK DIKIRIM" to Color(0xFF64748B)
+                        else -> "BELUM KEMBALI" to Color(0xFFDC2626)
+                    }
+                    Surface(color = badgeColor, shape = RoundedCornerShape(4.dp)) {
+                        Text(badgeTxt, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+                    }
+                } else if (p.status == "Gagal Kirim" || p.status == "Retur") {
+                    val done = isAlreadyReturned(p, returnedResis)
+                    Surface(color = if (done) Color(0xFF16A34A) else Color(0xFFD97706), shape = RoundedCornerShape(4.dp)) {
+                        Text(
+                            text = if (done) "SUDAH KEMBALI" else "BELUM KEMBALI",
+                            color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                        )
+                    }
+                } else if (p.status.isNotBlank()) {
+                    Surface(color = Color(0xFF334155), shape = RoundedCornerShape(4.dp)) {
+                        Text(p.status, color = Color(0xFFE2E8F0), fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+                    }
+                }
+                if (qtyNum > 1) {
+                    Surface(color = Color(0xFFD97706), shape = RoundedCornerShape(4.dp)) {
+                        Text("ISI $qtyNum", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+                    }
+                }
+                Text(
+                    text = listOf(p.sku, p.variasi).map { it.trim() }.filter { it.isNotBlank() && it != "-" }.joinToString(" · ").ifBlank { "-" },
+                    color = Color(0xFFCBD5E1),
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            val alasanClean = p.alasan.trim()
+            if (alasanClean.isNotBlank() && alasanClean != "-") {
+                Spacer(Modifier.height(4.dp))
+                Surface(
+                    color = Color(0xFF2B1C06),
+                    shape = RoundedCornerShape(6.dp),
+                    border = BorderStroke(0.5.dp, Color(0x88F59E0B)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Ket: $alasanClean",
+                        color = Color(0xFFFDE68A),
+                        fontSize = 10.sp,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                    )
+                }
+            }
+            if (p.tanggal.isNotBlank() || p.toko.isNotBlank()) {
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = listOf(p.toko, formatDisplayDate(p.tanggal)).filter { it.isNotBlank() }.joinToString(" · "),
+                    color = Color(0xFF64748B),
+                    fontSize = 10.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeStatusDialog(
+    statusName: String,
+    marketplaceFilter: String,
+    paketList: List<PaketEntity>,
+    scanList: List<ScanEntity>,
+    onDismiss: () -> Unit
+) {
+    val returnedResis = remember(scanList) { scanList.filter { it.jenis == "RETUR" }.map { it.resi.uppercase() }.toSet() }
+    val allInStatus = remember(paketList, scanList, statusName, marketplaceFilter) {
+        if (statusName == "Siap Kirim") {
+            scanList.filter {
+                it.jenis == "KELUAR" && !it.synced &&
+                    (marketplaceFilter == "SEMUA" || it.platform.equals(marketplaceFilter, ignoreCase = true))
+            }.map { sc ->
+                PaketEntity(
+                    uid = "SIAP|${sc.resi}",
+                    resi = sc.resi,
+                    status = "Siap Kirim",
+                    sku = sc.sku,
+                    variasi = sc.variasi,
+                    qty = sc.qty,
+                    toko = sc.toko,
+                    platform = sc.platform,
+                    kurir = sc.kurir,
+                    tanggal = formatTime(sc.waktu)
+                )
+            }
+        } else {
+            val queuedKeluarResis = scanList.filter { it.jenis == "KELUAR" && !it.synced }.map { it.resi.uppercase() }.toSet()
+            paketList.filter {
+                it.status == statusName &&
+                    (statusName != "Dicetak" || it.resi.uppercase() !in queuedKeluarResis) &&
+                    (marketplaceFilter == "SEMUA" || it.platform.equals(marketplaceFilter, ignoreCase = true))
+            }
+        }
+    }
+
+    var subFilter by remember { mutableStateOf("SEMUA") } // SEMUA | BELUM | SUDAH | TIDAK_DIKIRIM
+    var storeFilter by remember { mutableStateOf("SEMUA") }
+    var query by remember { mutableStateOf("") }
+
+    val afterSub = remember(allInStatus, statusName, subFilter, returnedResis) {
+        when {
+            statusName == "Batal" && subFilter == "BELUM" -> allInStatus.filter { isActiveBatal(it, returnedResis) }
+            statusName == "Batal" && subFilter == "SUDAH" -> allInStatus.filter { isAlreadyReturned(it, returnedResis) }
+            statusName == "Batal" && subFilter == "TIDAK_DIKIRIM" -> allInStatus.filter { isBatalTidakDikirim(it) }
+            (statusName == "Gagal Kirim" || statusName == "Retur") && subFilter == "BELUM" -> allInStatus.filter { !isAlreadyReturned(it, returnedResis) }
+            (statusName == "Gagal Kirim" || statusName == "Retur") && subFilter == "SUDAH" -> allInStatus.filter { isAlreadyReturned(it, returnedResis) }
+            else -> allInStatus
+        }
+    }
+
+    val stores = remember(afterSub) {
+        afterSub.groupingBy { it.toko.ifBlank { "Tanpa Toko" } }.eachCount()
+            .entries.sortedByDescending { it.value }
+    }
+
+    val finalList = remember(afterSub, storeFilter, query, statusName, returnedResis) {
+        val q = query.trim().lowercase()
+        afterSub.filter { p ->
+            val st = p.toko.ifBlank { "Tanpa Toko" }
+            val sOk = storeFilter == "SEMUA" || st == storeFilter
+            val qOk = q.isEmpty() || p.resi.lowercase().contains(q) || p.sku.lowercase().contains(q) || st.lowercase().contains(q)
+            sOk && qOk
+        }.sortedWith(
+            compareBy<PaketEntity> { p ->
+                if (statusName == "Batal") {
+                    when {
+                        isActiveBatal(p, returnedResis) -> 0
+                        isAlreadyReturned(p, returnedResis) -> 1
+                        else -> 2
+                    }
+                } else 0
+            }.thenBy { it.toko }
+        )
+    }
+
+    val belumCnt = allInStatus.count {
+        if (statusName == "Batal") isActiveBatal(it, returnedResis) else !isAlreadyReturned(it, returnedResis)
+    }
+    val sudahCnt = allInStatus.count { isAlreadyReturned(it, returnedResis) }
+    val tidakDikirimCnt = if (statusName == "Batal") allInStatus.count { isBatalTidakDikirim(it) } else 0
+
+    val grouped = remember(finalList) {
+        finalList.groupBy { it.toko.ifBlank { "Tanpa Toko" } }.entries.sortedByDescending { it.value.size }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            color = Color(0xFF0F172A),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, Color(0xFF334155)),
+            modifier = Modifier
+                .fillMaxWidth(0.95f)
+                .heightIn(max = 680.dp)
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = if (marketplaceFilter == "SEMUA") "${statusName.uppercase()} (${allInStatus.size})"
+                            else "${statusName.uppercase()} · $marketplaceFilter (${allInStatus.size})",
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp
+                        )
+                        if (statusName == "Batal") {
+                            Text(
+                                text = "Belum: $belumCnt · Sudah: $sudahCnt · Tidak Dikirim: $tidakDikirimCnt",
+                                color = Color(0xFF94A3B8),
+                                fontSize = 10.sp
+                            )
+                        } else if (statusName == "Gagal Kirim" || statusName == "Retur") {
+                            Text(
+                                text = "Belum: $belumCnt · Sudah: $sudahCnt",
+                                color = Color(0xFF94A3B8),
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
+                    TextButton(onClick = onDismiss) { Text("TUTUP", color = Color(0xFFCBD5E1), fontWeight = FontWeight.Bold) }
+                }
+
+                if (statusName == "Batal" || statusName == "Gagal Kirim" || statusName == "Retur") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        StatusChipBtn("Semua (${allInStatus.size})", subFilter == "SEMUA", Color(0xFF2563EB)) { subFilter = "SEMUA"; storeFilter = "SEMUA" }
+                        StatusChipBtn("Belum ($belumCnt)", subFilter == "BELUM", Color(0xFFD97706)) { subFilter = "BELUM"; storeFilter = "SEMUA" }
+                        StatusChipBtn("Sudah ($sudahCnt)", subFilter == "SUDAH", Color(0xFF16A34A)) { subFilter = "SUDAH"; storeFilter = "SEMUA" }
+                        if (statusName == "Batal") {
+                            StatusChipBtn("Tidak Dikirim ($tidakDikirimCnt)", subFilter == "TIDAK_DIKIRIM", Color(0xFF64748B)) { subFilter = "TIDAK_DIKIRIM"; storeFilter = "SEMUA" }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                }
+
+                // Horizontal scrollable store chips
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    StatusChipBtn("Semua (${afterSub.size})", storeFilter == "SEMUA", Color(0xFF1D4ED8)) { storeFilter = "SEMUA" }
+                    stores.forEach { (store, cnt) ->
+                        StatusChipBtn("$store ($cnt)", storeFilter == store, Color(0xFF0284C7)) { storeFilter = store }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Cari resi / toko / SKU...", fontSize = 12.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f, fill = false)
+                ) {
+                    if (grouped.isEmpty()) {
+                        item {
+                            Text("Tidak ada paket di filter ini.", color = Color(0xFF94A3B8), fontSize = 12.sp, modifier = Modifier.padding(16.dp))
+                        }
+                    }
+                    grouped.forEach { (store, list) ->
+                        item {
+                            Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(6.dp), modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(store.uppercase(), color = Color(0xFFE2E8F0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                    Text("${list.size} paket", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                                }
+                            }
+                        }
+                        items(list, key = { it.uid }) { p ->
+                            PaketRowCard(p = p, returnedResis = returnedResis)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusChipBtn(label: String, selected: Boolean, activeColor: Color, onClick: () -> Unit) {
+    Surface(
+        color = if (selected) activeColor else Color(0xFF1E293B),
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, if (selected) activeColor else Color(0xFF334155)),
+        modifier = Modifier.clickable { onClick() }
+    ) {
+        Text(
+            text = label,
+            color = if (selected) Color.White else Color(0xFFCBD5E1),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+        )
+    }
+}
+
+@Composable
+private fun StatCell(label: String, value: String, valueColor: Color, modifier: Modifier) {
+    Row(
+        modifier = modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Spacer(Modifier.width(5.dp))
+        Text(value, color = valueColor, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+@Composable
+private fun StatDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(16.dp)
+            .background(Color(0xFF1E293B))
+    )
+}
+
+@Composable
+private fun ScannerPillBtn(
+    label: String,
+    bgColor: Color,
+    badgeCount: Int? = null,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = bgColor,
+        shape = RoundedCornerShape(12.dp),
+        modifier = modifier
+            .height(50.dp)
+            .clickable { onClick() }
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 3.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = label,
+                color = Color.White,
+                fontSize = 8.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                lineHeight = 10.sp,
+                maxLines = 2
+            )
+            if (badgeCount != null) {
+                Spacer(Modifier.height(2.dp))
+                Surface(
+                    color = Color(0x44000000),
+                    shape = RoundedCornerShape(99.dp)
+                ) {
+                    Text(
+                        text = badgeCount.toString(),
+                        color = Color.White,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScanKirimScreen(
+    vm: MainViewModel,
+    hasCameraPerm: Boolean,
+    onRequestPerm: () -> Unit,
+    paketList: List<PaketEntity>,
+    scanList: List<ScanEntity>,
+    settings: AppSettings,
+    isSyncing: Boolean,
+    lastCourier: String,
+    banner: BannerState?,
+    onBackHome: () -> Unit,
+    onSwitchRetur: () -> Unit
+) {
+    var camOn by remember { mutableStateOf(true) }
+    var torchOn by remember { mutableStateOf(false) }
+    var showSheet by remember { mutableStateOf<String?>(null) }
+    var manualInput by remember { mutableStateOf("") }
+
+    val returnedResis = remember(scanList) { scanList.filter { it.jenis == "RETUR" }.map { it.resi.uppercase() }.toSet() }
+    val antreanKeluar = remember(scanList) { scanList.filter { it.jenis == "KELUAR" && !it.synced } }
+    val queuedKeluarResis = remember(antreanKeluar) { antreanKeluar.map { it.resi.uppercase() }.toSet() }
+    val dicetakList = remember(paketList, queuedKeluarResis) { paketList.filter { it.status == "Dicetak" && it.resi.uppercase() !in queuedKeluarResis } }
+    val batalList = remember(paketList) { paketList.filter { it.status == "Batal" && isBatalTidakDikirim(it) } }
+    val riwayatKeluar = remember(scanList) { scanList.filter { it.jenis == "KELUAR" } }
+    val queuedOutResis = remember(antreanKeluar) { antreanKeluar.map { it.resi.uppercase() }.toSet() }
+    val belumList = remember(dicetakList, queuedOutResis) { dicetakList.filter { !queuedOutResis.contains(it.resi.uppercase()) } }
+
+    LaunchedEffect(Unit) {
+        if (settings.autoPullKirim) vm.pullData(silent = true, mode = "kirim")
+    }
+
+    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF000000))) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF0B1120))
+                .padding(horizontal = 8.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            MiniTopBtn("MENU", Color(0xFF1E293B)) { onBackHome() }
+            MiniTopBtn("→ RETUR", Color(0xFF1E293B)) { onSwitchRetur() }
+            Text("SCAN KIRIM", color = Color(0xFF4ADE80), fontWeight = FontWeight.ExtraBold, fontSize = 10.5.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            MiniTopBtn(if (camOn) "CAM" else "OFF", if (camOn) Color(0xFF16A34A) else Color(0xFFDC2626)) { camOn = !camOn }
+            MiniTopBtn("FLASH", if (torchOn) Color(0xFFD97706) else Color(0xFF1E293B)) { torchOn = !torchOn }
+            MiniTopBtn(if (isSyncing) "..." else "PUSH", Color(0xFF2563EB)) { vm.requestPushPending("KELUAR") }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF0B1120))
+                .border(0.5.dp, Color(0xFF1E293B))
+                .padding(horizontal = 8.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            AutoTogglePill("Auto Tarik", settings.autoPullKirim, Modifier.weight(1f)) {
+                vm.updateSettings { it.copy(autoPullKirim = !it.autoPullKirim) }
+            }
+            AutoTogglePill("Auto Kirim", settings.autoPushKirim, Modifier.weight(1f)) {
+                vm.updateSettings { it.copy(autoPushKirim = !it.autoPushKirim) }
+            }
+            MiniTopBtn(if (isSyncing) "..." else "↓ TARIK", Color(0xFF0284C7)) { vm.pullData(mode = "kirim") }
+        }
+
+        if (settings.showStatsStrip) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF0F172A))
+                .border(0.5.dp, Color(0xFF1E293B)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StatCell("Dicetak", dicetakList.size.toString(), Color(0xFF38BDF8), Modifier.weight(1f))
+            StatDivider()
+            StatCell("Batal", batalList.size.toString(), Color(0xFFF87171), Modifier.weight(1f))
+            StatDivider()
+            StatCell("Belum", belumList.size.toString(), Color(0xFFFBBF24), Modifier.weight(1f))
+        }
+        }
+
+        // Sleek floating status bar
+        Surface(
+            color = Color(0xFF0F172A),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, Color(0xFF1E293B)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(if (camOn && hasCameraPerm) Color(0xFF22C55E) else Color(0xFFFACC15))
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    text = when {
+                        banner != null -> banner.message
+                        !hasCameraPerm -> "Izin kamera belum aktif"
+                        !camOn -> "Kamera mati, scanner siap"
+                        lastCourier.isNotBlank() -> "Scanner aktif · Terakhir: $lastCourier"
+                        else -> "Kamera aktif, arahkan ke barcode resi"
+                    },
+                    color = if (banner?.isError == true) Color(0xFFFCA5A5) else Color(0xFFE2E8F0),
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (banner != null) {
+                    Icon(Icons.Default.Close, contentDescription = "Tutup", tint = Color(0xFF94A3B8), modifier = Modifier.size(14.dp).clickable { vm.dismissBanner() })
+                }
+            }
+        }
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (camOn && hasCameraPerm) {
+                BarcodeCameraView(
+                    modifier = Modifier.fillMaxSize(),
+                    torchEnabled = torchOn,
+                    onCodeDetected = { code -> vm.handleScan(code, "KELUAR", fromCamera = true) }
+                )
+                ScanFlashOverlay(flash = vm.scanFlash.collectAsState().value)
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (!hasCameraPerm) {
+                        Button(onClick = onRequestPerm) { Text("Izinkan Kamera") }
+                    }
+                }
+            }
+        }
+
+        // Colorful rounded bottom pill buttons matching Image 4
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF000000))
+                .padding(horizontal = 6.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ScannerPillBtn("TARIK\nDATA", Color(0xFF1D4ED8), null, Modifier.weight(1f)) { vm.pullData(mode = "kirim") }
+            ScannerPillBtn("ANTREAN", Color(0xFF334155), antreanKeluar.size, Modifier.weight(1f)) { showSheet = "ANTREAN" }
+            ScannerPillBtn("DICETAK", Color(0xFFB45309), dicetakList.size, Modifier.weight(1f)) { showSheet = "DICETAK" }
+            ScannerPillBtn("BATAL", Color(0xFF991B1B), batalList.size, Modifier.weight(1f)) { showSheet = "BATAL" }
+            ScannerPillBtn("RIWAYAT", Color(0xFF065F46), riwayatKeluar.size, Modifier.weight(1f)) { showSheet = "RIWAYAT" }
+            ScannerPillBtn("MANUAL", Color(0xFF6D28D9), null, Modifier.weight(1f)) { showSheet = "MANUAL" }
+        }
+    }
+
+    when (showSheet) {
+        "ANTREAN" -> ScanListDialog("ANTREAN KELUAR (${antreanKeluar.size})", antreanKeluar, { vm.deleteScan(it) }) { showSheet = null }
+        "RIWAYAT" -> ScanListDialog("RIWAYAT KELUAR (${riwayatKeluar.size})", riwayatKeluar, { vm.deleteScan(it) }) { showSheet = null }
+        "DICETAK" -> SimplePaketDialog("DICETAK (${dicetakList.size})", dicetakList, returnedResis) { showSheet = null }
+        "BATAL" -> SimplePaketDialog("BATAL BELUM KEMBALI (${batalList.size})", batalList, returnedResis) { showSheet = null }
+        "MANUAL" -> ManualInputDialog(
+            title = "Input Resi Keluar Manual",
+            value = manualInput,
+            onChange = { manualInput = it },
+            onSubmit = {
+                vm.handleScan(manualInput, "KELUAR", fromCamera = false)
+                manualInput = ""
+                showSheet = null
+            },
+            onDismiss = { showSheet = null }
+        )
+    }
+}
+
+@Composable
+private fun ScanReturScreen(
+    vm: MainViewModel,
+    hasCameraPerm: Boolean,
+    onRequestPerm: () -> Unit,
+    paketList: List<PaketEntity>,
+    scanList: List<ScanEntity>,
+    settings: AppSettings,
+    isSyncing: Boolean,
+    lastCourier: String,
+    banner: BannerState?,
+    onBackHome: () -> Unit,
+    onSwitchKirim: () -> Unit
+) {
+    var camOn by remember { mutableStateOf(true) }
+    var torchOn by remember { mutableStateOf(false) }
+    var showSheet by remember { mutableStateOf<String?>(null) }
+    var manualInput by remember { mutableStateOf("") }
+
+    val returnedResis = remember(scanList) { scanList.filter { it.jenis == "RETUR" }.map { it.resi.uppercase() }.toSet() }
+    val batalList = remember(paketList, returnedResis) { paketList.filter { isActiveBatal(it, returnedResis) } }
+    val gagalList = remember(paketList, returnedResis) { paketList.filter { it.status == "Gagal Kirim" && !isAlreadyReturned(it, returnedResis) } }
+    val returList = remember(paketList, returnedResis) { paketList.filter { it.status == "Retur" && !isAlreadyReturned(it, returnedResis) } }
+    val antreanRetur = remember(scanList) { scanList.filter { it.jenis == "RETUR" && !it.synced } }
+    val riwayatRetur = remember(scanList) { scanList.filter { it.jenis == "RETUR" } }
+
+    LaunchedEffect(Unit) {
+        if (settings.autoPullRetur) vm.pullData(silent = true, mode = "retur")
+    }
+
+    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF000000))) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF0B1120))
+                .padding(horizontal = 8.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            MiniTopBtn("MENU", Color(0xFF1E293B)) { onBackHome() }
+            MiniTopBtn("→ KIRIM", Color(0xFF1E293B)) { onSwitchKirim() }
+            Text("SCAN RETUR", color = Color(0xFF5EEAD4), fontWeight = FontWeight.ExtraBold, fontSize = 10.5.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            MiniTopBtn(if (camOn) "CAM" else "OFF", if (camOn) Color(0xFF0F766E) else Color(0xFFDC2626)) { camOn = !camOn }
+            MiniTopBtn("FLASH", if (torchOn) Color(0xFFD97706) else Color(0xFF1E293B)) { torchOn = !torchOn }
+            MiniTopBtn(if (isSyncing) "..." else "PUSH", Color(0xFF2563EB)) { vm.requestPushPending("RETUR") }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF0B1120))
+                .border(0.5.dp, Color(0xFF1E293B))
+                .padding(horizontal = 8.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            AutoTogglePill("Auto Tarik", settings.autoPullRetur, Modifier.weight(1f)) {
+                vm.updateSettings { it.copy(autoPullRetur = !it.autoPullRetur) }
+            }
+            AutoTogglePill("Auto Kirim", settings.autoPushRetur, Modifier.weight(1f)) {
+                vm.updateSettings { it.copy(autoPushRetur = !it.autoPushRetur) }
+            }
+            MiniTopBtn(if (isSyncing) "..." else "↓ TARIK", Color(0xFF0284C7)) { vm.pullData(mode = "retur") }
+        }
+
+        if (settings.showStatsStrip) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF0F172A))
+                .border(0.5.dp, Color(0xFF1E293B)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StatCell("Retur", returList.size.toString(), Color(0xFFFB923C), Modifier.weight(1f))
+            StatDivider()
+            StatCell("Gagal/RTS", gagalList.size.toString(), Color(0xFFFBBF24), Modifier.weight(1f))
+            StatDivider()
+            StatCell("Batal", batalList.size.toString(), Color(0xFFF87171), Modifier.weight(1f))
+        }
+        }
+
+        Surface(
+            color = Color(0xFF0F172A),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, Color(0xFF1E293B)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(if (camOn && hasCameraPerm) Color(0xFF14B8A6) else Color(0xFFFACC15))
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    text = when {
+                        banner != null -> banner.message
+                        !hasCameraPerm -> "Izin kamera belum aktif"
+                        !camOn -> "Kamera mati, scanner retur siap"
+                        lastCourier.isNotBlank() -> "Scan Retur aktif · Terakhir: $lastCourier"
+                        else -> "Arahkan kamera ke barcode paket retur"
+                    },
+                    color = if (banner?.isError == true) Color(0xFFFCA5A5) else Color(0xFFE2E8F0),
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (banner != null) {
+                    Icon(Icons.Default.Close, contentDescription = "Tutup", tint = Color(0xFF94A3B8), modifier = Modifier.size(14.dp).clickable { vm.dismissBanner() })
+                }
+            }
+        }
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (camOn && hasCameraPerm) {
+                BarcodeCameraView(
+                    modifier = Modifier.fillMaxSize(),
+                    torchEnabled = torchOn,
+                    onCodeDetected = { code -> vm.handleScan(code, "RETUR", fromCamera = true) }
+                )
+                ScanFlashOverlay(flash = vm.scanFlash.collectAsState().value)
+            } else {
+                Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (!hasCameraPerm) Button(onClick = onRequestPerm) { Text("Izinkan Kamera") }
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF000000))
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ScannerPillBtn("BATAL", Color(0xFF991B1B), batalList.size, Modifier.weight(1f)) { showSheet = "BATAL" }
+                ScannerPillBtn("GAGAL / RTS", Color(0xFFB45309), gagalList.size, Modifier.weight(1f)) { showSheet = "GAGAL" }
+                ScannerPillBtn("RETUR", Color(0xFFC2410C), returList.size, Modifier.weight(1f)) { showSheet = "RETUR" }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ScannerPillBtn("ANTREAN", Color(0xFF334155), antreanRetur.size, Modifier.weight(1f)) { showSheet = "ANTREAN" }
+                ScannerPillBtn("RIWAYAT", Color(0xFF065F46), riwayatRetur.size, Modifier.weight(1f)) { showSheet = "RIWAYAT" }
+                ScannerPillBtn("MANUAL", Color(0xFF6D28D9), null, Modifier.weight(1f)) { showSheet = "MANUAL" }
+            }
+        }
+    }
+
+    when (showSheet) {
+        "ANTREAN" -> ScanListDialog("ANTREAN RETUR (${antreanRetur.size})", antreanRetur, { vm.deleteScan(it) }) { showSheet = null }
+        "RIWAYAT" -> ScanListDialog("RIWAYAT RETUR (${riwayatRetur.size})", riwayatRetur, { vm.deleteScan(it) }) { showSheet = null }
+        "BATAL" -> SimplePaketDialog("BATAL BELUM KEMBALI (${batalList.size})", batalList, returnedResis) { showSheet = null }
+        "GAGAL" -> SimplePaketDialog("GAGAL KIRIM / RTS (${gagalList.size})", gagalList, returnedResis) { showSheet = null }
+        "RETUR" -> SimplePaketDialog("RETUR PEMBELI (${returList.size})", returList, returnedResis) { showSheet = null }
+        "MANUAL" -> ManualInputDialog(
+            title = "Input Retur Massal (Tanpa TTS)",
+            value = manualInput,
+            onChange = { manualInput = it },
+            singleLine = false,
+            onSubmit = {
+                vm.handleManualRetur(manualInput)
+                manualInput = ""
+                showSheet = null
+            },
+            onDismiss = { showSheet = null }
+        )
+    }
+}
+
+@Composable
+private fun SosScreen(
+    vm: MainViewModel,
+    hasCameraPerm: Boolean,
+    onRequestPerm: () -> Unit,
+    paketList: List<PaketEntity>,
+    scanList: List<ScanEntity>,
+    sosList: List<SosEntity>,
+    settings: AppSettings,
+    isSyncing: Boolean,
+    lastCourier: String,
+    banner: BannerState?,
+    onBackHome: () -> Unit
+) {
+    val context = LocalContext.current
+    var camOn by remember { mutableStateOf(true) }
+    var torchOn by remember { mutableStateOf(false) }
+    var showSheet by remember { mutableStateOf<String?>(null) }
+
+    val returnedResis = remember(scanList) { scanList.filter { it.jenis == "RETUR" }.map { it.resi.uppercase() }.toSet() }
+    val antreanKeluar = remember(scanList) { scanList.filter { it.jenis == "KELUAR" && !it.synced } }
+    val queuedKeluarResis = remember(antreanKeluar) { antreanKeluar.map { it.resi.uppercase() }.toSet() }
+    val dicetakCount = remember(paketList, queuedKeluarResis) { paketList.count { it.status == "Dicetak" && it.resi.uppercase() !in queuedKeluarResis } }
+    val activeBatal = remember(paketList) { paketList.filter { it.status == "Batal" && isBatalTidakDikirim(it) } }
+
+    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF000000))) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF450A0A))
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            MiniTopBtn("MENU", Color(0xFF1E293B)) { onBackHome() }
+            Text("SRF · SOS", color = Color(0xFFFCA5A5), fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            MiniTopBtn(if (camOn) "CAM ON" else "CAM OFF", if (camOn) Color(0xFF16A34A) else Color(0xFFDC2626)) { camOn = !camOn }
+            MiniTopBtn("FLASH", if (torchOn) Color(0xFFD97706) else Color(0xFF1E293B)) { torchOn = !torchOn }
+            MiniTopBtn("TARIK", Color(0xFF0284C7)) { vm.pullData(mode = "kirim") }
+            MiniTopBtn(if (isSyncing) "..." else "KIRIM", Color(0xFF16A34A)) { vm.requestPushPending("KELUAR") }
+        }
+
+        if (settings.showStatsStrip) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF1E1B1B))
+                .border(0.5.dp, Color(0xFF7F1D1D)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StatCell("Dicetak", dicetakCount.toString(), Color(0xFF38BDF8), Modifier.weight(1f))
+            StatDivider()
+            StatCell("SOS", sosList.size.toString(), Color(0xFFFCA5A5), Modifier.weight(1f))
+            StatDivider()
+            StatCell("Antrean", antreanKeluar.size.toString(), Color(0xFF4ADE80), Modifier.weight(1f))
+        }
+        }
+
+        Surface(
+            color = Color(0xFF2D1212),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, Color(0xFF7F1D1D)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFEF4444)))
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    text = banner?.message ?: "Tahap 1: Scan fisik bebas · Tahap 2: TARIK → TEMBAK",
+                    color = Color(0xFFFECACA),
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (banner != null) {
+                    Icon(Icons.Default.Close, contentDescription = "Tutup", tint = Color(0xFFFCA5A5), modifier = Modifier.size(14.dp).clickable { vm.dismissBanner() })
+                }
+            }
+        }
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (camOn && hasCameraPerm) {
+                BarcodeCameraView(
+                    modifier = Modifier.fillMaxSize(),
+                    torchEnabled = torchOn,
+                    onCodeDetected = { code -> vm.addSosResi(code, fromCamera = true) }
+                )
+                ScanFlashOverlay(flash = vm.scanFlash.collectAsState().value)
+            } else {
+                Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (!hasCameraPerm) Button(onClick = onRequestPerm) { Text("Izinkan Kamera") }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF000000))
+                .padding(horizontal = 6.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ScannerPillBtn("TEMBAK", Color(0xFFD97706), null, Modifier.weight(1f)) { vm.tembakSosKeDicetak() }
+            ScannerPillBtn("SOS LOKAL", Color(0xFF7F1D1D), sosList.size, Modifier.weight(1f)) { showSheet = "SOS" }
+            ScannerPillBtn("BATAL", Color(0xFF991B1B), activeBatal.size, Modifier.weight(1f)) { showSheet = "BATAL" }
+            ScannerPillBtn("ANTREAN", Color(0xFF065F46), antreanKeluar.size, Modifier.weight(1f)) { showSheet = "ANTREAN" }
+        }
+    }
+
+    when (showSheet) {
+        "SOS" -> SosListDialog(
+            sosList = sosList,
+            onDelete = { vm.deleteSos(it) },
+            onClearAll = { vm.clearSosAll() },
+            onCopyRed = {
+                val redText = sosList.filter { it.isRed }.joinToString("\n") { it.resi }
+                copyToClipboard(context, "SOS Merah", redText)
+            },
+            onTembak = {
+                showSheet = null
+                vm.tembakSosKeDicetak()
+            },
+            onDismiss = { showSheet = null }
+        )
+        "BATAL" -> SimplePaketDialog("SOS · BATAL BELUM KEMBALI (${activeBatal.size})", activeBatal, returnedResis) { showSheet = null }
+        "ANTREAN" -> ScanListDialog("SOS · ANTREAN KELUAR (${antreanKeluar.size})", antreanKeluar, { vm.deleteScan(it) }) { showSheet = null }
+    }
+}
+
+@Composable
+private fun MiniTopBtn(label: String, bg: Color, onClick: () -> Unit) {
+    Surface(
+        color = bg,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.clickable { onClick() }
+    ) {
+        Text(
+            text = label,
+            color = Color.White,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)
+        )
+    }
+}
+
+@Composable
+private fun SosListDialog(
+    sosList: List<SosEntity>,
+    onDelete: (String) -> Unit,
+    onClearAll: () -> Unit,
+    onCopyRed: () -> Unit,
+    onTembak: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val redCount = sosList.count { it.isRed }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            color = Color(0xFF0F172A),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, Color(0xFF7F1D1D)),
+            modifier = Modifier.fillMaxWidth(0.95f).heightIn(max = 600.dp)
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("DAFTAR SOS LOKAL (${sosList.size})", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                    TextButton(onClick = onDismiss) { Text("TUTUP", color = Color(0xFFCBD5E1)) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(onClick = onTembak, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)), modifier = Modifier.weight(1f)) {
+                        Text("TEMBAK", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(onClick = onCopyRed, enabled = redCount > 0, modifier = Modifier.weight(1f)) {
+                        Text("SALIN MERAH ($redCount)", fontSize = 10.sp)
+                    }
+                    OutlinedButton(onClick = onClearAll) {
+                        Text("HAPUS", color = Color(0xFFF87171), fontSize = 10.sp)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f, fill = false)) {
+                    if (sosList.isEmpty()) {
+                        item { Text("Belum ada resi di daftar SOS.", color = Color(0xFF94A3B8), fontSize = 12.sp, modifier = Modifier.padding(14.dp)) }
+                    }
+                    items(sosList, key = { it.resi }) { item ->
+                        Surface(
+                            color = if (item.isRed) Color(0xFF450A0A) else Color(0xFF1E293B),
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, if (item.isRed) Color(0xFFEF4444) else Color(0xFF334155)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(item.resi, color = Color.White, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+                                    Text(item.reason, color = if (item.isRed) Color(0xFFFCA5A5) else Color(0xFF94A3B8), fontSize = 10.sp)
+                                }
+                                CourierPill(item.kurir)
+                                IconButton(onClick = { onDelete(item.resi) }, modifier = Modifier.size(28.dp)) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = Color(0xFF94A3B8), modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScanListDialog(title: String, items: List<ScanEntity>, onDelete: (Long) -> Unit, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            color = Color(0xFF0F172A),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, Color(0xFF334155)),
+            modifier = Modifier.fillMaxWidth(0.94f).heightIn(max = 580.dp)
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                    TextButton(onClick = onDismiss) { Text("TUTUP", color = Color(0xFFCBD5E1)) }
+                }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f, fill = false)) {
+                    if (items.isEmpty()) {
+                        item { Text("Kosong.", color = Color(0xFF94A3B8), fontSize = 12.sp, modifier = Modifier.padding(16.dp)) }
+                    }
+                    items(items, key = { it.id }) { s ->
+                        Surface(
+                            color = Color(0xFF1E293B),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                PlatformLogo(s.platform, 18)
+                                Spacer(Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(s.resi, color = Color.White, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+                                    Text(
+                                        text = "${formatTime(s.waktu)} · ${if (s.synced) "Terkirim" else "Antrean"} · ISI ${s.qty}",
+                                        color = if (s.synced) Color(0xFF86EFAC) else Color(0xFFFDE047),
+                                        fontSize = 10.sp
+                                    )
+                                }
+                                CourierPill(s.kurir)
+                                IconButton(onClick = { onDelete(s.id) }, modifier = Modifier.size(28.dp)) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = Color(0xFF94A3B8), modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimplePaketDialog(title: String, items: List<PaketEntity>, returnedResis: Set<String>, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            color = Color(0xFF0F172A),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, Color(0xFF334155)),
+            modifier = Modifier.fillMaxWidth(0.94f).heightIn(max = 580.dp)
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                    TextButton(onClick = onDismiss) { Text("TUTUP", color = Color(0xFFCBD5E1)) }
+                }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f, fill = false)) {
+                    if (items.isEmpty()) {
+                        item { Text("Tidak ada paket.", color = Color(0xFF94A3B8), fontSize = 12.sp, modifier = Modifier.padding(16.dp)) }
+                    }
+                    items(items, key = { it.uid }) { p -> PaketRowCard(p, returnedResis) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ManualInputDialog(
+    title: String,
+    value: String,
+    onChange: (String) -> Unit,
+    singleLine: Boolean = true,
+    onSubmit: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+        text = {
+            OutlinedTextField(
+                value = value,
+                onValueChange = onChange,
+                placeholder = { Text(if (singleLine) "Ketik/tempel nomor resi..." else "Satu resi per baris...") },
+                singleLine = singleLine,
+                minLines = if (singleLine) 1 else 4,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = { Button(onClick = onSubmit) { Text("PROSES") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+    )
+}
+
+@Composable
+private fun SyncConfigDialog(
+    settings: AppSettings,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String) -> Unit
+) {
+    var dev by remember { mutableStateOf(settings.deviceName) }
+    var url by remember { mutableStateOf(settings.appUrl) }
+    var key by remember { mutableStateOf(settings.apiKey) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Pengaturan Sinkronisasi", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = dev, onValueChange = { dev = it }, label = { Text("Nama HP") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("URL Web App (/exec)") }, singleLine = false, maxLines = 3, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = key, onValueChange = { key = it }, label = { Text("API Key (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("Saat URL /exec disimpan & online, data akan otomatis ditarik.", color = Color(0xFF94A3B8), fontSize = 11.sp)
+            }
+        },
+        confirmButton = { Button(onClick = { onSave(dev, url, key) }) { Text("SIMPAN & TARIK") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+    )
+}
+
+@Composable
+private fun SettingScreen(
+    vm: MainViewModel,
+    settings: AppSettings,
+    paketList: List<PaketEntity>,
+    scanList: List<ScanEntity>,
+    isOnline: Boolean,
+    isDark: Boolean,
+    onOpenSync: () -> Unit
+) {
+    val context = LocalContext.current
+    var subPage by remember { mutableStateOf("MAIN") } // MAIN | TAMPILAN | SUARA | PERINGATAN | KURIR | MARKETPLACE | DATA
+    var pickTarget by remember { mutableStateOf<String?>(null) }
+    var confirmAction by remember { mutableStateOf<String?>(null) } // CACHE | RESET
+
+    BackHandler(enabled = subPage != "MAIN") {
+        subPage = "MAIN"
+    }
+
+    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val name = getFileDisplayName(context, uri)
+            when (val target = pickTarget) {
+                "OK" -> vm.updateSettings { it.copy(soundMode = "FILE", okAudioUri = uri.toString(), okAudioName = name) }
+                "DUP" -> vm.updateSettings { it.copy(soundMode = "FILE", dupAudioUri = uri.toString(), dupAudioName = name) }
+                else -> if (target != null && target.startsWith("COURIER:")) {
+                    val courier = target.removePrefix("COURIER:")
+                    vm.updateSettings {
+                        it.copy(
+                            courierAudioUris = it.courierAudioUris + (courier to uri.toString()),
+                            courierAudioNames = it.courierAudioNames + (courier to name)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    val accent = MaterialTheme.colorScheme.primary
+    val cardBg = MaterialTheme.colorScheme.surface
+    val cardBorder = if (isDark) Color(0xFF25324B) else Color(0xFFE2E8F0)
+    val dividerCol = if (isDark) Color(0xFF1E293B) else Color(0xFFF1F5F9)
+    val iconBg = if (isDark) Color(0xFF1E293B) else Color(0xFFF1F5F9)
+    val titleCol = MaterialTheme.colorScheme.onSurface
+    val subCol = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+
+    val pendingCount = remember(scanList) { scanList.count { !it.synced } }
+    val failedSyncCount = remember(scanList) { scanList.count { !it.synced && it.syncError.isNotBlank() } }
+    val cacheKb = remember(paketList, scanList) { ((paketList.size * 380L) + (scanList.size * 220L)) / 1024L }
+    val cacheLabel = if (cacheKb >= 1024L) String.format(Locale.US, "%.1f MB", cacheKb / 1024.0) else "$cacheKb KB"
+    val activeMpCount = listOf(settings.allowShopee, settings.allowTikTok, settings.allowLazada).count { it }
+
+    val pageTitle = when (subPage) {
+        "TAMPILAN" -> "Tampilan"
+        "SUARA" -> "Suara Scanner & Volume"
+        "PERINGATAN" -> "Peringatan & Validasi"
+        "KURIR" -> "Suara Notifikasi Ekspedisi"
+        "MARKETPLACE" -> "Filter Marketplace"
+        "DATA" -> "Sinkronisasi & Cache"
+        else -> "Pengaturan SRF V4"
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Sub-header row
+        Surface(color = cardBg, shadowElevation = 1.dp) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (subPage != "MAIN") {
+                    Surface(
+                        color = iconBg,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, cardBorder),
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clickable { subPage = "MAIN" }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("‹", color = titleCol, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                }
+                Text(
+                    text = pageTitle,
+                    color = titleCol,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 17.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    color = if (isDark) Color(0xFF14532D) else Color(0xFFDCFCE7),
+                    shape = RoundedCornerShape(99.dp)
+                ) {
+                    Text(
+                        text = "v4.9",
+                        color = if (isDark) Color(0xFF86EFAC) else Color(0xFF15803D),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                    )
+                }
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp),
+            contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            when (subPage) {
+                "MAIN" -> {
+                    item { SettingsSectionLabel("PERSONAL", subCol) }
+                    item {
+                        SettingsGroupCard(cardBg, cardBorder) {
+                            SettingsNavRow("🎨", "Tampilan", "${settings.themeMode} · ${settings.accentColor} · ${settings.fontScaleMode}", iconBg, titleCol, subCol) { subPage = "TAMPILAN" }
+                            SettingsDivider(dividerCol)
+                            SettingsNavRow("🔊", "Suara Scanner & Volume", "Vol ${settings.soundVolume}% · ${settings.courierSoundMode} · Getar ${if (settings.vibrateEnabled) settings.vibrateIntensity else "OFF"}", iconBg, titleCol, subCol) { subPage = "SUARA" }
+                            SettingsDivider(dividerCol)
+                            SettingsNavRow("🛡", "Peringatan & Validasi", "Double scan, batal, retur, isi > 1", iconBg, titleCol, subCol) { subPage = "PERINGATAN" }
+                            SettingsDivider(dividerCol)
+                            SettingsNavRow("🚚", "Suara Notifikasi Ekspedisi", "12 kurir dan pilihan suara", iconBg, titleCol, subCol) { subPage = "KURIR" }
+                            SettingsDivider(dividerCol)
+                            SettingsNavRow("🏪", "Filter Marketplace", "$activeMpCount/3 aktif (Shopee, TikTok, Lazada)", iconBg, titleCol, subCol) { subPage = "MARKETPLACE" }
+                        }
+                    }
+                    item { SettingsSectionLabel("GUDANG & DATA", subCol) }
+                    item {
+                        SettingsGroupCard(cardBg, cardBorder) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { subPage = "DATA" }
+                                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(iconBg),
+                                    contentAlignment = Alignment.Center
+                                ) { Text("🔄", fontSize = 18.sp) }
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Sinkronisasi & Cache", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text("${paketList.size} resi · $pendingCount antrean · $cacheLabel", color = subCol, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Surface(
+                                    color = if (isOnline) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
+                                    shape = RoundedCornerShape(99.dp)
+                                ) {
+                                    Text(
+                                        text = if (isOnline) "Online" else "Offline",
+                                        color = if (isOnline) Color(0xFF15803D) else Color(0xFFB91C1C),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                "TAMPILAN" -> {
+                    item { SettingsSectionLabel("VISUAL APLIKASI", subCol) }
+                    item {
+                        SettingsGroupCard(cardBg, cardBorder) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Tema Aplikasi", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("Light" to "Light", "Dark" to "Dark", "System" to "Sistem").forEach { (key, lbl) ->
+                                        SegmentedPill(lbl, settings.themeMode == key, accent, isDark, Modifier.weight(1f)) {
+                                            vm.updateSettings { it.copy(themeMode = key) }
+                                        }
+                                    }
+                                }
+                            }
+                            SettingsDivider(dividerCol)
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Warna Aksen", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    SegmentedPill("Biru", settings.accentColor == "Biru", Color(0xFF2563EB), isDark, Modifier.weight(1f)) {
+                                        vm.updateSettings { it.copy(accentColor = "Biru") }
+                                    }
+                                    SegmentedPill("Hijau", settings.accentColor == "Hijau", Color(0xFF16A34A), isDark, Modifier.weight(1f)) {
+                                        vm.updateSettings { it.copy(accentColor = "Hijau") }
+                                    }
+                                }
+                            }
+                            SettingsDivider(dividerCol)
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Ukuran Tulisan", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("Kecil", "Normal", "Besar").forEach { sz ->
+                                        SegmentedPill(sz, settings.fontScaleMode == sz, accent, isDark, Modifier.weight(1f)) {
+                                            vm.updateSettings { it.copy(fontScaleMode = sz) }
+                                        }
+                                    }
+                                }
+                            }
+                            SettingsDivider(dividerCol)
+                            Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                                SwitchRow("Tampilan Angka Statistik di Scanner", settings.showStatsStrip) { v ->
+                                    vm.updateSettings { it.copy(showStatsStrip = v) }
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        SettingsSectionLabel("PRATINJAU STRIP SCANNER", subCol)
+                        if (settings.showStatsStrip) {
+                            Surface(color = Color(0xFF0F172A), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                                Row(modifier = Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    StatCell("Dicetak", "34", Color(0xFF38BDF8), Modifier.weight(1f))
+                                    StatDivider()
+                                    StatCell("Batal", "4", Color(0xFFF87171), Modifier.weight(1f))
+                                    StatDivider()
+                                    StatCell("Belum", "22", Color(0xFFFBBF24), Modifier.weight(1f))
+                                }
+                            }
+                        } else {
+                            SettingsGroupCard(cardBg, cardBorder) {
+                                Text("Angka statistik disembunyikan (tampilan fokus kamera).", color = subCol, fontSize = 12.sp, modifier = Modifier.padding(14.dp))
+                            }
+                        }
+                    }
+                }
+
+                "SUARA" -> {
+                    item { SettingsSectionLabel("UTAMA & VOLUME", subCol) }
+                    item {
+                        SettingsGroupCard(cardBg, cardBorder) {
+                            Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                                SwitchRow("Suara Scanner Utama", settings.soundEnabled) { v -> vm.updateSettings { it.copy(soundEnabled = v) } }
+                            }
+                            SettingsDivider(dividerCol)
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Volume Scanner", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text("${settings.soundVolume}%", color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                                }
+                                Slider(
+                                    value = settings.soundVolume.toFloat(),
+                                    onValueChange = { v -> vm.updateSettings { it.copy(soundVolume = v.toInt()) } },
+                                    valueRange = 0f..100f
+                                )
+                            }
+                            SettingsDivider(dividerCol)
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Mode Suara", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("BEEP_TTS" to "Beep + TTS", "FREQ" to "Hanya Suara", "TTS" to "Hanya TTS").forEach { (m, lbl) ->
+                                        SegmentedPill(lbl, settings.courierSoundMode == m, accent, isDark, Modifier.weight(1f)) {
+                                            vm.updateSettings { it.copy(courierSoundMode = m) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item { SettingsSectionLabel("SUARA PER KEJADIAN", subCol) }
+                    item {
+                        SettingsGroupCard(cardBg, cardBorder) {
+                            SoundTestRow("Scan Berhasil", "Beep + sebut kurir", titleCol, subCol) { vm.feedback.playOk(settings, "J&T") }
+                            SettingsDivider(dividerCol)
+                            SoundTestRow("Scan Gagal", "Nada rendah peringatan", titleCol, subCol) { vm.feedback.playDuplicate(settings) }
+                            SettingsDivider(dividerCol)
+                            SoundTestRow("Double Scan", "Buzz + resi sudah discan", titleCol, subCol) { vm.feedback.playDoubleScanWarning(settings) }
+                            SettingsDivider(dividerCol)
+                            SoundTestRow("Resi Tidak Dikenal", "Tone rendah + resi tidak dikenal", titleCol, subCol) { vm.feedback.playUnknownResi(settings) }
+                        }
+                    }
+                    item { SettingsSectionLabel("GETARAN", subCol) }
+                    item {
+                        SettingsGroupCard(cardBg, cardBorder) {
+                            Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                                SwitchRow("Getaran Scanner", settings.vibrateEnabled) { v -> vm.updateSettings { it.copy(vibrateEnabled = v) } }
+                            }
+                            SettingsDivider(dividerCol)
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Intensitas Getaran", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("Rendah", "Sedang", "Tinggi").forEach { lvl ->
+                                        SegmentedPill(lvl, settings.vibrateIntensity == lvl, accent, isDark, Modifier.weight(1f)) {
+                                            vm.updateSettings { it.copy(vibrateIntensity = lvl) }
+                                            vm.feedback.vibrate(true, lvl)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item { SettingsSectionLabel("FILE AUDIO LOKAL (OPSIONAL)", subCol) }
+                    item {
+                        SettingsGroupCard(cardBg, cardBorder) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(selected = settings.soundMode == "FREQ", onClick = { vm.updateSettings { it.copy(soundMode = "FREQ") } }, label = { Text("Beep Sintetis") })
+                                    FilterChip(selected = settings.soundMode == "FILE", onClick = { vm.updateSettings { it.copy(soundMode = "FILE") } }, label = { Text("File Audio") })
+                                }
+                                if (settings.soundMode == "FILE") {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(onClick = { pickTarget = "OK"; audioPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.weight(1f)) {
+                                            Text(settings.okAudioName.ifBlank { "Pilih OK" }, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        OutlinedButton(onClick = { pickTarget = "DUP"; audioPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.weight(1f)) {
+                                            Text(settings.dupAudioName.ifBlank { "Pilih Gagal" }, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                "PERINGATAN" -> {
+                    item { SettingsSectionLabel("VALIDASI & KALIMAT TTS", subCol) }
+                    item {
+                        SettingsGroupCard(cardBg, cardBorder) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SwitchRow("Aktifkan Alert Paket Isi > 1", settings.multiQtyAlertEnabled) { v -> vm.updateSettings { it.copy(multiQtyAlertEnabled = v) } }
+                                TtsTemplateRow("Isi > 1", settings.multiQtyTtsTemplate, { t -> vm.updateSettings { it.copy(multiQtyTtsTemplate = t) } }) {
+                                    vm.feedback.playMultiQtyWarning(settings, "J&T", 2)
+                                }
+                                TtsTemplateRow("Batal", settings.batalTtsTemplate, { t -> vm.updateSettings { it.copy(batalTtsTemplate = t) } }) {
+                                    vm.feedback.playBatalWarning(settings)
+                                }
+                                TtsTemplateRow("Double Scan", settings.doubleScanTtsTemplate, { t -> vm.updateSettings { it.copy(doubleScanTtsTemplate = t) } }) {
+                                    vm.feedback.playDoubleScanWarning(settings)
+                                }
+                                TtsTemplateRow("Retur Batal", settings.returBatalTtsTemplate, { t -> vm.updateSettings { it.copy(returBatalTtsTemplate = t) } }) {
+                                    vm.feedback.playReturWarning(settings, "Batal", "J&T", 1, "SKU", "")
+                                }
+                                TtsTemplateRow("Retur RTS/Gagal", settings.returRtsTtsTemplate, { t -> vm.updateSettings { it.copy(returRtsTtsTemplate = t) } }) {
+                                    vm.feedback.playReturWarning(settings, "Gagal Kirim", "SPX", 1, "SKU", "")
+                                }
+                                TtsTemplateRow("Retur Pembeli", settings.returPembeliTtsTemplate, { t -> vm.updateSettings { it.copy(returPembeliTtsTemplate = t) } }) {
+                                    vm.feedback.playReturWarning(settings, "Retur", "JNE", 1, "SKU", "")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                "KURIR" -> {
+                    item { SettingsSectionLabel("12 EKSPEDISI", subCol) }
+                    item {
+                        SettingsGroupCard(cardBg, cardBorder) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SwitchRow("Aktifkan Notif Ekspedisi", settings.courierSoundEnabled) { v -> vm.updateSettings { it.copy(courierSoundEnabled = v) } }
+                                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("BEEP_TTS", "TTS", "FREQ", "FILE").forEach { m ->
+                                        FilterChip(selected = settings.courierSoundMode == m, onClick = { vm.updateSettings { it.copy(courierSoundMode = m) } }, label = { Text(m, fontSize = 11.sp) })
+                                    }
+                                }
+                                SUPPORTED_COURIERS.forEach { courier ->
+                                    val spoken = settings.courierSpoken[courier] ?: DEFAULT_COURIER_SPOKEN[courier].orEmpty()
+                                    val fileName = settings.courierAudioNames[courier].orEmpty()
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        CourierPill(courier)
+                                        OutlinedTextField(
+                                            value = spoken,
+                                            onValueChange = { txt -> vm.updateSettings { it.copy(courierSpoken = it.courierSpoken + (courier to txt)) } },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (settings.courierSoundMode == "FILE") {
+                                            OutlinedButton(onClick = { pickTarget = "COURIER:$courier"; audioPicker.launch(arrayOf("audio/*")) }) {
+                                                Text(fileName.ifBlank { "File" }, fontSize = 9.sp)
+                                            }
+                                        }
+                                        TextButton(onClick = { vm.feedback.testCourier(settings, courier) }) { Text("Tes", fontSize = 11.sp) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                "MARKETPLACE" -> {
+                    item { SettingsSectionLabel("PILIH MARKETPLACE AKTIF", subCol) }
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MarketplaceProCard("Shopee", R.drawable.logo_shopee, settings.allowShopee, cardBg, cardBorder, titleCol) { v -> vm.updateSettings { it.copy(allowShopee = v) } }
+                            MarketplaceProCard("TikTok Shop", R.drawable.logo_tiktok, settings.allowTikTok, cardBg, cardBorder, titleCol) { v -> vm.updateSettings { it.copy(allowTikTok = v) } }
+                            MarketplaceProCard("Lazada", R.drawable.logo_lazada, settings.allowLazada, cardBg, cardBorder, titleCol) { v -> vm.updateSettings { it.copy(allowLazada = v) } }
+                        }
+                    }
+                    item { SettingsSectionLabel("ATURAN TAMBAHAN", subCol) }
+                    item {
+                        SettingsGroupCard(cardBg, cardBorder) {
+                            Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                                SwitchRow("Tolak marketplace tidak dikenal", settings.filterBlockUnknown) { v -> vm.updateSettings { it.copy(filterBlockUnknown = v) } }
+                            }
+                            SettingsDivider(dividerCol)
+                            Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                                SwitchRow("Terapkan filter juga di Scan Retur", settings.filterApplyRetur) { v -> vm.updateSettings { it.copy(filterApplyRetur = v) } }
+                            }
+                        }
+                    }
+                }
+
+                "DATA" -> {
+                    item { SettingsSectionLabel("RINGKASAN GUDANG", subCol) }
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SettingsKpiCard("Resi Tersimpan", paketList.size.toString(), accent, cardBg, cardBorder, subCol, Modifier.weight(1f))
+                                SettingsKpiCard("Antrean Lokal", pendingCount.toString(), Color(0xFFD97706), cardBg, cardBorder, subCol, Modifier.weight(1f))
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SettingsKpiCard("Gagal Sinkron", failedSyncCount.toString(), Color(0xFFDC2626), cardBg, cardBorder, subCol, Modifier.weight(1f))
+                                SettingsKpiCard("Kapasitas Cache", cacheLabel, titleCol, cardBg, cardBorder, subCol, Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    item { SettingsSectionLabel("KONEKSI & SINKRONISASI", subCol) }
+                    item {
+                        SettingsGroupCard(cardBg, cardBorder) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text("Status Koneksi", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text("Perangkat: ${settings.deviceName}", color = subCol, fontSize = 11.sp)
+                                }
+                                Surface(color = if (isOnline) Color(0xFFDCFCE7) else Color(0xFFFEE2E2), shape = RoundedCornerShape(99.dp)) {
+                                    Text(
+                                        text = if (isOnline) "Online" else "Offline",
+                                        color = if (isOnline) Color(0xFF15803D) else Color(0xFFB91C1C),
+                                        fontWeight = FontWeight.Bold, fontSize = 11.sp,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            SettingsDivider(dividerCol)
+                            Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                                SwitchRow("Sinkronisasi Otomatis", settings.autoSyncEnabled) { v -> vm.updateSettings { it.copy(autoSyncEnabled = v) } }
+                            }
+                            SettingsDivider(dividerCol)
+                            Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                                SwitchRow("Tarik Data Otomatis (saat buka)", settings.autoPullOnOpen) { v -> vm.updateSettings { it.copy(autoPullOnOpen = v) } }
+                            }
+                            SettingsDivider(dividerCol)
+                            Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                                SwitchRow("Kirim Antrean Otomatis (saat online)", settings.autoPushOnOnline) { v -> vm.updateSettings { it.copy(autoPushOnOnline = v) } }
+                            }
+                            SettingsDivider(dividerCol)
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Interval Sinkronisasi", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf(1, 5, 15, 30).forEach { m ->
+                                        SegmentedPill("$m mnt", settings.syncIntervalMinutes == m, accent, isDark, Modifier.weight(1f)) {
+                                            vm.updateSettings { it.copy(syncIntervalMinutes = m) }
+                                        }
+                                    }
+                                }
+                            }
+                            SettingsDivider(dividerCol)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Terakhir Sinkronisasi", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(settings.lastUpdated, color = subCol, fontSize = 11.sp)
+                                }
+                                Button(onClick = { vm.pullData() }) { Text("↓ Tarik", fontSize = 11.sp) }
+                            }
+                        }
+                    }
+                    item { SettingsSectionLabel("PEMELIHARAAN", subCol) }
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = onOpenSync, modifier = Modifier.fillMaxWidth()) { Text("Atur URL /exec & Nama HP") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { confirmAction = "CACHE" }, modifier = Modifier.weight(1f)) {
+                                    Text("Bersihkan Cache", fontSize = 11.sp)
+                                }
+                                Button(
+                                    onClick = { confirmAction = "RESET" },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Reset Data Lokal", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (confirmAction != null) {
+        val isReset = confirmAction == "RESET"
+        AlertDialog(
+            onDismissRequest = { confirmAction = null },
+            containerColor = cardBg,
+            title = { Text(if (isReset) "Reset Data Lokal?" else "Bersihkan Cache?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = if (isReset) "Semua cache paket (${paketList.size}), antrean ($pendingCount), dan daftar SOS akan dihapus permanen."
+                    else "Cache paket (${paketList.size} resi) akan dihapus. Antrean scan belum terkirim tetap aman.",
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (isReset) vm.resetAllLocalData() else vm.clearPaketCache()
+                        confirmAction = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = if (isReset) Color(0xFFDC2626) else accent)
+                ) { Text(if (isReset) "Ya, Reset" else "Ya, Bersihkan") }
+            },
+            dismissButton = { TextButton(onClick = { confirmAction = null }) { Text("Batal") } }
+        )
+    }
+}
+
+@Composable
+private fun SettingsSectionLabel(text: String, color: Color) {
+    Text(
+        text = text,
+        color = color,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.6.sp,
+        modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+    )
+}
+
+@Composable
+private fun SettingsGroupCard(bg: Color, border: Color, content: @Composable () -> Unit) {
+    Surface(
+        color = bg,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, border),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column { content() }
+    }
+}
+
+@Composable
+private fun SettingsDivider(color: Color) {
+    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(color))
+}
+
+@Composable
+private fun SettingsNavRow(
+    emoji: String,
+    title: String,
+    sub: String,
+    iconBg: Color,
+    titleCol: Color,
+    subCol: Color,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(iconBg),
+            contentAlignment = Alignment.Center
+        ) { Text(emoji, fontSize = 18.sp) }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = titleCol, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(sub, color = subCol, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text("›", color = subCol, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun SegmentedPill(
+    label: String,
+    selected: Boolean,
+    activeColor: Color,
+    isDark: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = if (selected) activeColor else if (isDark) Color(0xFF1E293B) else Color(0xFFF1F5F9),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, if (selected) activeColor else if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)),
+        modifier = modifier.clickable { onClick() }
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 9.dp, horizontal = 6.dp)) {
+            Text(
+                text = label,
+                color = if (selected) Color.White else if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun SoundTestRow(title: String, sub: String, titleCol: Color, subCol: Color, onTest: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(sub, color = subCol, fontSize = 11.sp)
+        }
+        TextButton(onClick = onTest) { Text("Tes", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+    }
+}
+
+@Composable
+private fun MarketplaceProCard(
+    label: String,
+    logoRes: Int,
+    checked: Boolean,
+    cardBg: Color,
+    cardBorder: Color,
+    titleCol: Color,
+    onChange: (Boolean) -> Unit
+) {
+    Surface(
+        color = cardBg,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, cardBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(logoRes),
+                contentDescription = label,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(label, color = titleCol, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(
+                    text = if (checked) "Aktif" else "Nonaktif",
+                    color = if (checked) Color(0xFF16A34A) else Color(0xFFDC2626),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Switch(checked = checked, onCheckedChange = onChange)
+        }
+    }
+}
+
+@Composable
+private fun SettingsKpiCard(
+    label: String,
+    value: String,
+    valueColor: Color,
+    cardBg: Color,
+    cardBorder: Color,
+    subCol: Color,
+    modifier: Modifier
+) {
+    Surface(
+        color = cardBg,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, cardBorder),
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(label, color = subCol, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Spacer(Modifier.height(3.dp))
+            Text(value, color = valueColor, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun TtsTemplateRow(label: String, value: String, onChange: (String) -> Unit, onTest: () -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChange,
+            label = { Text(label, fontSize = 10.sp) },
+            singleLine = true,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(onClick = onTest) { Text("Tes", fontSize = 11.sp) }
+    }
+}
+
+@Composable
+private fun ScanFlashOverlay(flash: ScanFlashState?) {
+    if (flash == null) return
+    val bg = when (flash.kind) {
+        "ERROR" -> Color(0xE6DC2626)
+        "WARN" -> Color(0xE6D97706)
+        "RETUR" -> Color(0xE60F766E)
+        else -> Color(0xE616A34A)
+    }
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            color = bg,
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(3.dp, Color.White),
+            shadowElevation = 10.dp,
+            modifier = Modifier.padding(horizontal = 24.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 22.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = flash.title,
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = flash.resi,
+                    color = Color(0xFFFEF08A),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                if (flash.sub.isNotBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = flash.sub,
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlobalPopupHost(
+    popup: AppPopup,
+    onDismiss: () -> Unit,
+    onPullNow: () -> Unit,
+    onConfirmPush: (String?) -> Unit,
+    onCopyText: (String, String) -> Unit
+) {
+    when (popup) {
+        is AppPopup.NoData -> AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = Color(0xFF1E293B),
+            title = { Text("BELUM ADA DATA!", color = Color(0xFFFDE047), fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Text(
+                    text = if (popup.source == "SOS") "Klik TARIK dulu agar data Dicetak tersedia sebelum TEMBAK." else "Data paket lokal masih kosong. Klik TARIK dulu sebelum Scan Kirim.",
+                    color = Color.White, fontSize = 13.sp
+                )
+            },
+            confirmButton = { Button(onClick = onPullNow) { Text("↓ TARIK SEKARANG") } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text("Tutup", color = Color(0xFFCBD5E1)) } }
+        )
+        is AppPopup.BatalWarning -> AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = Color(0xFF7F1D1D),
+            title = { Text("PAKET DIBATALKAN!", color = Color.White, fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(popup.resi, color = Color(0xFFFDE047), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                    Text("${popup.kurir} · ${popup.toko}", color = Color(0xFFFECACA), fontSize = 12.sp)
+                    Text("${popup.sku} ${popup.variasi}".trim(), color = Color.White, fontSize = 12.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text("TARIK PAKETNYA, JANGAN DIKIRIM!", color = Color(0xFFFDE047), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            },
+            confirmButton = { Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = Color.White)) { Text("OK, TARIK", color = Color(0xFF7F1D1D), fontWeight = FontWeight.Bold) } }
+        )
+        is AppPopup.MultiQtyWarning -> AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = Color(0xFF78350F),
+            title = { Text("CEK ISI PAKET (${popup.qtyNum} PCS)", color = Color(0xFFFDE047), fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(popup.resi, color = Color.White, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("${popup.kurir} · ${popup.toko}", color = Color(0xFFFDE68A), fontSize = 12.sp)
+                    Text("${popup.sku} ${popup.variasi}".trim(), color = Color.White, fontSize = 12.sp)
+                }
+            },
+            confirmButton = { Button(onClick = onDismiss) { Text("OK") } }
+        )
+        is AppPopup.DoubleScanWarning -> AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = Color(0xFF7C2D12),
+            title = { Text("DOUBLE SCAN!", color = Color(0xFFFED7AA), fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(popup.resi, color = Color.White, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("Sudah discan (${popup.jenis}) pukul ${popup.prevTime}", color = Color(0xFFFED7AA), fontSize = 12.sp)
+                }
+            },
+            confirmButton = { Button(onClick = onDismiss) { Text("OK") } }
+        )
+        is AppPopup.BlockedMarketplace -> AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = Color(0xFF7F1D1D),
+            title = { Text("FILTER MARKETPLACE", color = Color.White, fontWeight = FontWeight.ExtraBold) },
+            text = { Text("${popup.reason}\nResi: ${popup.resi}", color = Color(0xFFFECACA), fontSize = 13.sp) },
+            confirmButton = { Button(onClick = onDismiss) { Text("OK") } }
+        )
+        is AppPopup.ReturCheck -> {
+            val st = popup.statusLabel.lowercase()
+            val bg = when {
+                st.contains("batal") -> Color(0xFF7F1D1D)
+                st.contains("gagal") || st.contains("rts") -> Color(0xFF78350F)
+                else -> Color(0xFF134E4A)
+            }
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                containerColor = bg,
+                title = { Text("RETUR: ${popup.statusLabel.uppercase()}", color = Color.White, fontWeight = FontWeight.ExtraBold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(popup.resi, color = Color(0xFFFDE047), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("${popup.kurir} · ${popup.platform} · ISI ${popup.qtyNum}", color = Color.White, fontSize = 12.sp)
+                        if (popup.sku.isNotBlank() || popup.variasi.isNotBlank()) {
+                            Text("${popup.sku} ${popup.variasi}".trim(), color = Color(0xFFE2E8F0), fontSize = 12.sp)
+                        }
+                        if (popup.tgl.isNotBlank()) Text("Tanggal: ${popup.tgl}", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                    }
+                },
+                confirmButton = { Button(onClick = onDismiss) { Text("OK") } }
+            )
+        }
+        is AppPopup.TembakResult -> AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = Color(0xFF0F172A),
+            title = { Text("HASIL TEMBAK SOS", color = Color.White, fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Sukses masuk Antrean: ${popup.matched.size}", color = Color(0xFF4ADE80), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Gagal / Merah (tetap di SOS): ${popup.failed.size}", color = Color(0xFFF87171), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    if (popup.failed.isNotEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        popup.failed.take(15).forEach { f ->
+                            Text("• ${f.resi} (${f.reason})", color = Color(0xFFFECACA), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (popup.failed.isNotEmpty()) {
+                    Button(onClick = { onCopyText("SOS Gagal", popup.failed.joinToString("\n") { it.resi }) }) {
+                        Text("SALIN MERAH")
+                    }
+                } else {
+                    Button(onClick = onDismiss) { Text("OK") }
+                }
+            },
+            dismissButton = { if (popup.failed.isNotEmpty()) TextButton(onClick = onDismiss) { Text("Tutup") } }
+        )
+        is AppPopup.SosEmpty -> AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("Daftar SOS Kosong", fontWeight = FontWeight.Bold) },
+            text = { Text(popup.message, fontSize = 13.sp) },
+            confirmButton = { Button(onClick = onDismiss) { Text("OK") } }
+        )
+        is AppPopup.PushConfirm -> AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = Color(0xFF0F172A),
+            titleContentColor = Color.White,
+            textContentColor = Color.White,
+            title = { Text("KONFIRMASI KIRIM DATA", color = Color(0xFF38BDF8), fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "${popup.count} resi siap dikirim",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = "Kategori: ${popup.label} · Data akan masuk ke Google Sheet.",
+                        color = Color(0xFFCBD5E1),
+                        fontSize = 12.sp
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { onConfirmPush(popup.jenisFilter) },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                ) { Text("KIRIM ${popup.count} RESI", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text("Batal", color = Color(0xFFCBD5E1)) } }
+        )
+        is AppPopup.PushResult -> AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = if (popup.isError) Color(0xFF7F1D1D) else Color(0xFF14532D),
+            titleContentColor = Color.White,
+            textContentColor = Color.White,
+            title = {
+                Text(
+                    text = if (popup.isError) "KIRIM GAGAL" else "TERKIRIM! ✓",
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            },
+            text = {
+                Text(
+                    text = if (popup.isError) popup.message else "${popup.sentCount} resi (${popup.jenisLabel}) berhasil masuk ke Google Sheet!",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White)
+                ) {
+                    Text("OK", color = if (popup.isError) Color(0xFF7F1D1D) else Color(0xFF14532D), fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+        is AppPopup.ManualReturResult -> AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = Color(0xFF0F172A),
+            titleContentColor = Color.White,
+            textContentColor = Color.White,
+            title = { Text("Hasil Retur Manual", color = Color.White, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Berhasil: ${popup.okCount}", color = Color(0xFF4ADE80), fontWeight = FontWeight.Bold)
+                    Text("Gagal: ${popup.failed.size}", color = Color(0xFFF87171), fontWeight = FontWeight.Bold)
+                    popup.failed.take(15).forEach { f ->
+                        Text("• ${f.resi} (${f.reason})", color = Color(0xFFFECACA), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                    }
+                }
+            },
+            confirmButton = {
+                if (popup.failed.isNotEmpty()) {
+                    Button(onClick = { onCopyText("Retur Gagal", popup.failed.joinToString("\n") { it.resi }) }) {
+                        Text("SALIN GAGAL")
+                    }
+                } else {
+                    Button(onClick = onDismiss) { Text("OK") }
+                }
+            },
+            dismissButton = { if (popup.failed.isNotEmpty()) TextButton(onClick = onDismiss) { Text("Tutup") } }
+        )
+    }
+}
+
+
+private fun inHomePeriod(rawTanggal: String, period: String): Boolean {
+    if (period == "SEMUA") return true
+    val ms = parseHomeDateMillis(rawTanggal) ?: return false
+    val calNow = java.util.Calendar.getInstance()
+    val calItem = java.util.Calendar.getInstance().apply { timeInMillis = ms }
+    return when (period) {
+        "HARI" -> calNow.get(java.util.Calendar.YEAR) == calItem.get(java.util.Calendar.YEAR) &&
+            calNow.get(java.util.Calendar.DAY_OF_YEAR) == calItem.get(java.util.Calendar.DAY_OF_YEAR)
+        "MINGGU" -> {
+            val start = java.util.Calendar.getInstance().apply {
+                set(java.util.Calendar.HOUR_OF_DAY, 0)
+                set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+                add(java.util.Calendar.DAY_OF_YEAR, -6)
+            }.timeInMillis
+            ms >= start
+        }
+        "BULAN" -> calNow.get(java.util.Calendar.YEAR) == calItem.get(java.util.Calendar.YEAR) &&
+            calNow.get(java.util.Calendar.MONTH) == calItem.get(java.util.Calendar.MONTH)
+        else -> true
+    }
+}
+
+private fun parseHomeDateMillis(raw: String): Long? {
+    val s = raw.trim()
+    if (s.isEmpty()) return null
+    val patterns = listOf(
+        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss",
+        "yyyy-MM-dd HH:mm:ss",
+        "yyyy-MM-dd HH:mm",
+        "yyyy-MM-dd",
+        "dd/MM/yyyy HH:mm:ss",
+        "dd/MM/yyyy HH:mm",
+        "dd/MM/yyyy",
+        "dd MMM yyyy HH:mm:ss",
+        "dd MMM yyyy HH:mm",
+        "dd MMM yyyy"
+    )
+    for (p in patterns) {
+        try {
+            val sdf = java.text.SimpleDateFormat(p, java.util.Locale.US)
+            if (p.endsWith("'Z'")) sdf.timeZone = java.util.TimeZone.getTimeZone("UTC")
+            val d = sdf.parse(s)
+            if (d != null) return d.time
+        } catch (_: Exception) {
+        }
+    }
+    return null
+}
