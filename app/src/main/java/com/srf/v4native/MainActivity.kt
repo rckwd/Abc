@@ -112,8 +112,10 @@ import com.srf.v4native.ui.BannerState
 import com.srf.v4native.ui.MechaLaserOverlay
 import com.srf.v4native.ui.MechaPalette
 import com.srf.v4native.ui.MechaBevelPanel
+import com.srf.v4native.ui.MechaGateIntroOverlay
 import com.srf.v4native.ui.MechaHudDivider
 import com.srf.v4native.ui.MechaRobotAvatar
+import com.srf.v4native.ui.MechaScanCompanion
 import com.srf.v4native.ui.chamferedShape
 import com.srf.v4native.ui.BarcodeCameraView
 import com.srf.v4native.ui.MainViewModel
@@ -411,7 +413,9 @@ private fun SrfApp(vm: MainViewModel, isDark: Boolean) {
 
     var screen by remember { mutableStateOf(MainScreen.HOME) }
     var showSyncDialog by remember { mutableStateOf(false) }
+    var showGateIntro by remember { mutableStateOf(true) }
     var homeStatusFilter by remember { mutableStateOf<String?>(null) }
+    var homeStatusUseAll by remember { mutableStateOf(false) }
     var homeStatusSubFilter by remember { mutableStateOf<String?>(null) }
     var homeMarketplaceFilter by remember { mutableStateOf("SEMUA") }
     var homePeriodFilter by remember { mutableStateOf("SEMUA") }
@@ -486,7 +490,7 @@ private fun SrfApp(vm: MainViewModel, isDark: Boolean) {
                     },
                     onOpenLaporan = { screen = MainScreen.LAPORAN },
                     onPullQuick = { vm.pullData(mode = "kirim") },
-                    onOpenStatus = { st, sub -> homeStatusFilter = st; homeStatusSubFilter = sub }
+                    onOpenStatus = { st, sub -> homeStatusUseAll = true; homeStatusFilter = st; homeStatusSubFilter = sub }
                 )
                 MainScreen.LAPORAN -> HomeScreen(
                     paketList = homeFilteredPaketList,
@@ -512,7 +516,7 @@ private fun SrfApp(vm: MainViewModel, isDark: Boolean) {
                         ensureCamera()
                         screen = MainScreen.SOS
                     },
-                    onOpenStatus = { st, sub -> homeStatusFilter = st; homeStatusSubFilter = sub }
+                    onOpenStatus = { st, sub -> homeStatusUseAll = false; homeStatusFilter = st; homeStatusSubFilter = sub }
                 )
                 MainScreen.PAKET -> PaketScreen(
                     paketList = paketList,
@@ -589,16 +593,18 @@ private fun SrfApp(vm: MainViewModel, isDark: Boolean) {
 
     if (homeStatusFilter != null) {
         val stName = homeStatusFilter!!
-        val dlgList = if (stName in listOf("Batal", "Gagal Kirim", "Retur")) paketList else homeFilteredPaketList
+        val dlgList = if (homeStatusUseAll || stName in listOf("Batal", "Gagal Kirim", "Retur")) paketList else homeFilteredPaketList
+        val dlgMp = if (homeStatusUseAll) "SEMUA" else homeMarketplaceFilter
         HomeStatusDialog(
             statusName = stName,
             initialSubFilter = homeStatusSubFilter,
-            marketplaceFilter = homeMarketplaceFilter,
+            marketplaceFilter = dlgMp,
             paketList = dlgList,
             scanList = scanList,
             onDismiss = {
                 homeStatusFilter = null
                 homeStatusSubFilter = null
+                homeStatusUseAll = false
             }
         )
     }
@@ -619,6 +625,10 @@ private fun SrfApp(vm: MainViewModel, isDark: Boolean) {
                 copyToClipboard(context, label, text)
             }
         )
+    }
+
+    if (showGateIntro) {
+        MechaGateIntroOverlay(onFinished = { showGateIntro = false })
     }
 }
 
@@ -657,7 +667,7 @@ private fun TopAppHeader(
                             shape = RoundedCornerShape(99.dp)
                         ) {
                             Text(
-                                text = "v4.9-SE-r5",
+                                text = "v4.9-SE-r6",
                                 color = if (isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -2295,14 +2305,21 @@ private fun ScanKirimScreen(
                     torchEnabled = torchOn,
                     onCodeDetected = { code -> vm.handleScan(code, "KELUAR", fromCamera = true) }
                 )
-                MechaLaserOverlay(color = MechaPalette.Green)
-                MechaRobotAvatar(
-                    isOnline = vm.isOnline.collectAsState().value,
-                    mode = "SCAN",
-                    sizeDp = 46.dp,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                val scanFlashKirim = vm.scanFlash.collectAsState().value
+                val isOnlineKirim = vm.isOnline.collectAsState().value
+                MechaLaserOverlay(
+                    color = MechaPalette.Green,
+                    modeLabel = "KIRIM",
+                    isOnline = isOnlineKirim,
+                    flashKind = scanFlashKirim?.kind
                 )
-                ScanFlashOverlay(flash = vm.scanFlash.collectAsState().value)
+                MechaScanCompanion(
+                    isOnline = isOnlineKirim,
+                    flashKind = scanFlashKirim?.kind,
+                    flashTitle = scanFlashKirim?.title,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp, top = 6.dp)
+                )
+                ScanFlashOverlay(flash = scanFlashKirim)
             } else {
                 Column(
                     modifier = Modifier.fillMaxSize(),
@@ -2483,14 +2500,21 @@ private fun ScanReturScreen(
                     torchEnabled = torchOn,
                     onCodeDetected = { code -> vm.handleScan(code, "RETUR", fromCamera = true) }
                 )
-                MechaLaserOverlay(color = MechaPalette.Cyan)
-                MechaRobotAvatar(
-                    isOnline = vm.isOnline.collectAsState().value,
-                    mode = "SCAN",
-                    sizeDp = 46.dp,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                val scanFlashRetur = vm.scanFlash.collectAsState().value
+                val isOnlineRetur = vm.isOnline.collectAsState().value
+                MechaLaserOverlay(
+                    color = MechaPalette.Cyan,
+                    modeLabel = "RETUR",
+                    isOnline = isOnlineRetur,
+                    flashKind = scanFlashRetur?.kind
                 )
-                ScanFlashOverlay(flash = vm.scanFlash.collectAsState().value)
+                MechaScanCompanion(
+                    isOnline = isOnlineRetur,
+                    flashKind = scanFlashRetur?.kind,
+                    flashTitle = scanFlashRetur?.title,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp, top = 6.dp)
+                )
+                ScanFlashOverlay(flash = scanFlashRetur)
             } else {
                 Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                     if (!hasCameraPerm) Button(onClick = onRequestPerm) { Text("Izinkan Kamera") }
@@ -2640,8 +2664,21 @@ private fun SosScreen(
                     torchEnabled = torchOn,
                     onCodeDetected = { code -> vm.addSosResi(code, fromCamera = true) }
                 )
-                MechaLaserOverlay(color = MechaPalette.Red)
-                ScanFlashOverlay(flash = vm.scanFlash.collectAsState().value)
+                val scanFlashSos = vm.scanFlash.collectAsState().value
+                val isOnlineSos = vm.isOnline.collectAsState().value
+                MechaLaserOverlay(
+                    color = MechaPalette.Red,
+                    modeLabel = "SOS OFFLINE",
+                    isOnline = isOnlineSos,
+                    flashKind = scanFlashSos?.kind
+                )
+                MechaScanCompanion(
+                    isOnline = isOnlineSos,
+                    flashKind = scanFlashSos?.kind,
+                    flashTitle = scanFlashSos?.title,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp, top = 6.dp)
+                )
+                ScanFlashOverlay(flash = scanFlashSos)
             } else {
                 Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                     if (!hasCameraPerm) Button(onClick = onRequestPerm) { Text("Izinkan Kamera") }
@@ -2990,7 +3027,7 @@ private fun SettingScreen(
                     shape = RoundedCornerShape(99.dp)
                 ) {
                     Text(
-                        text = "v4.9-SE-r5",
+                        text = "v4.9-SE-r6",
                         color = if (isDark) Color(0xFF86EFAC) else Color(0xFF15803D),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -3062,7 +3099,7 @@ private fun SettingScreen(
                         SettingsGroupCard(cardBg, cardBorder) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("SRF V4 Native", color = titleCol, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
-                                Text("Versi: v4.9-SE-r5 (versionCode 68)", color = subCol, fontSize = 12.sp)
+                                Text("Versi: v4.9-SE-r6 (versionCode 69)", color = subCol, fontSize = 12.sp)
                                 Text("Perangkat: ${settings.deviceName}", color = subCol, fontSize = 12.sp)
                                 Text("Cache lokal: ${paketList.size} resi tersimpan", color = subCol, fontSize = 12.sp)
                                 Text("Status jaringan: ${if (isOnline) "Online" else "Offline"}", color = if (isOnline) Color(0xFF16A34A) else Color(0xFFDC2626), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -3626,32 +3663,44 @@ private fun TtsTemplateRow(label: String, value: String, onChange: (String) -> U
 @Composable
 private fun ScanFlashOverlay(flash: ScanFlashState?) {
     if (flash == null) return
-    val bg = when (flash.kind) {
-        "ERROR" -> Color(0xE6DC2626)
-        "WARN" -> Color(0xE6D97706)
-        "RETUR" -> Color(0xE60F766E)
-        else -> Color(0xE616A34A)
+    val accent = when (flash.kind) {
+        "ERROR" -> MechaPalette.Red
+        "WARN" -> MechaPalette.Amber
+        "RETUR" -> MechaPalette.Cyan
+        else -> MechaPalette.Green
+    }
+    val robotMode = when (flash.kind) {
+        "ERROR" -> "IDLE"
+        else -> "HOME"
     }
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            color = bg,
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(3.dp, Color.White),
-            shadowElevation = 10.dp,
-            modifier = Modifier.padding(horizontal = 24.dp)
+            color = Color(0xEB050B14),
+            shape = chamferedShape(14.dp),
+            border = BorderStroke(2.5.dp, accent),
+            shadowElevation = 14.dp,
+            modifier = Modifier.padding(horizontal = 22.dp)
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 22.dp, vertical = 16.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                MechaRobotAvatar(
+                    isOnline = flash.kind != "ERROR",
+                    mode = robotMode,
+                    sizeDp = 76.dp
+                )
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = flash.title,
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    color = accent,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
