@@ -212,6 +212,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
             when (res) {
                 is ApiResult.Success -> {
+                    if (res.data.isEmpty()) {
+                        if (!silent) {
+                            _banner.value = BannerState("Server mengirim 0 data — data lokal dipertahankan.", true)
+                        }
+                        _isSyncing.value = false
+                        return@launch
+                    }
                     when (mode) {
                         "kirim" -> paketDao.syncKirimSlice(res.data)
                         "retur" -> paketDao.syncReturSlice(res.data)

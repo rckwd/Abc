@@ -135,7 +135,7 @@ class ApiClient {
                     .trim().uppercase()
                 if (resi.isBlank()) return@forEach
                 val statusRaw = obj.str("status", "statusPesanan", "statusAsal", "statusPaket", "kategori")
-                val finalStatus = defaultStatus.ifBlank { mapStatus(statusRaw) }
+                val finalStatus = mapStatus(statusRaw).ifBlank { defaultStatus }
                 if (finalStatus.isBlank()) return@forEach
                 val uid = "$finalStatus|$resi"
                 if (map.containsKey(uid)) return@forEach
