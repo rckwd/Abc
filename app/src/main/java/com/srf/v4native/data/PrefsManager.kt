@@ -27,7 +27,7 @@ data class AppSettings(
     val apiKey: String = "",
     val deviceName: String = "HP-PACKING",
     val lastUpdated: String = "-",
-    val themeMode: String = "Light", // "Light", "Dark", "System"
+    val themeMode: String = "Dark", // "Light", "Dark", "System"
     val accentColor: String = "Biru", // "Biru", "Hijau"
     val fontScaleMode: String = "Normal", // "Kecil", "Normal", "Besar"
     val showStatsStrip: Boolean = true,
@@ -98,7 +98,7 @@ class PrefsManager(context: Context) {
             apiKey = prefs.getString("api_key", "") ?: "",
             deviceName = prefs.getString("device_name", "HP-PACKING") ?: "HP-PACKING",
             lastUpdated = prefs.getString("last_updated", "-") ?: "-",
-            themeMode = prefs.getString("theme_mode", "Light") ?: "Light",
+            themeMode = prefs.getString("theme_mode", "Dark") ?: "Dark",
             accentColor = prefs.getString("accent_color", "Biru") ?: "Biru",
             fontScaleMode = prefs.getString("font_scale_mode", "Normal") ?: "Normal",
             showStatsStrip = prefs.getBoolean("show_stats_strip", true),

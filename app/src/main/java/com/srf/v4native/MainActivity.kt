@@ -112,6 +112,7 @@ import com.srf.v4native.ui.BannerState
 import com.srf.v4native.ui.MechaLaserOverlay
 import com.srf.v4native.ui.MechaPalette
 import com.srf.v4native.ui.MechaRobotAvatar
+import com.srf.v4native.ui.chamferedShape
 import com.srf.v4native.ui.BarcodeCameraView
 import com.srf.v4native.ui.MainViewModel
 import com.srf.v4native.ui.ScanFlashState
@@ -633,8 +634,8 @@ private fun TopAppHeader(
     val isDark = bg != Color(0xFFFFFFFF)
     val fg = MaterialTheme.colorScheme.onSurface
     val sub = Color(0xFF64748B)
-    val softBtn = if (isDark) Color(0xFF0F172A) else Color(0xFFF1F5F9)
-    val softBorder = if (bg != Color(0xFFFFFFFF)) Color(0xFF334155) else Color(0xFFE2E8F0)
+    val softBtn = if (isDark) MechaPalette.Card else Color(0xFFF1F5F9)
+    val softBorder = if (isDark) MechaPalette.Border else Color(0xFFE2E8F0)
 
     Surface(color = bg, shadowElevation = 1.dp) {
         Column {
@@ -644,7 +645,7 @@ private fun TopAppHeader(
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                MechaRobotAvatar(isOnline = isOnline, mode = robotMode, sizeDp = 44.dp)
+                MechaRobotAvatar(isOnline = isOnline, mode = robotMode, sizeDp = 48.dp)
                 Spacer(Modifier.width(9.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -654,7 +655,7 @@ private fun TopAppHeader(
                             shape = RoundedCornerShape(99.dp)
                         ) {
                             Text(
-                                text = "v4.9-SE-r2",
+                                text = "v4.9-SE-r4",
                                 color = if (isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -852,7 +853,7 @@ private fun HomeCleanScreen(
 ) {
     val isDark = MaterialTheme.colorScheme.surface != Color(0xFFFFFFFF)
     val cardBg = MaterialTheme.colorScheme.surface
-    val cardBorder = if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)
+    val cardBorder = if (isDark) MechaPalette.Border else Color(0xFFE2E8F0)
     val titleCol = MaterialTheme.colorScheme.onBackground
     val subCol = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
 
@@ -1027,15 +1028,21 @@ private fun CleanKpiCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val isDarkCard = cardBg != Color.White
+    val kpiShape = if (isDarkCard) chamferedShape(10.dp) else RoundedCornerShape(14.dp)
+    val kpiBorder = if (isDarkCard) accent.copy(alpha = 0.7f) else cardBorder
     Card(
         modifier = modifier.clickable { onClick() },
-        colors = CardDefaults.cardColors(containerColor = cardBg),
-        border = BorderStroke(1.dp, cardBorder),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        shape = RoundedCornerShape(14.dp)
+        colors = CardDefaults.cardColors(containerColor = if (isDarkCard) MechaPalette.Card else cardBg),
+        border = BorderStroke(if (isDarkCard) 1.3.dp else 1.dp, kpiBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isDarkCard) 4.dp else 1.dp),
+        shape = kpiShape
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(if (isDarkCard) accent.copy(alpha = 0.08f) else Color.Transparent)
+                .padding(vertical = 13.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(count.toString(), color = accent, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
@@ -1063,7 +1070,7 @@ private fun HomeScreen(
 ) {
     val isDark = MaterialTheme.colorScheme.surface != Color(0xFFFFFFFF)
     val cardBg = MaterialTheme.colorScheme.surface
-    val cardBorder = if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)
+    val cardBorder = if (isDark) MechaPalette.Border else Color(0xFFE2E8F0)
     val titleCol = MaterialTheme.colorScheme.onBackground
     val subCol = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
 
@@ -2095,7 +2102,8 @@ private fun ScannerPillBtn(
 ) {
     Surface(
         color = bgColor,
-        shape = RoundedCornerShape(12.dp),
+        shape = chamferedShape(8.dp),
+        border = BorderStroke(1.2.dp, MechaPalette.Green.copy(alpha = 0.55f)),
         modifier = modifier
             .height(50.dp)
             .clickable { onClick() }
@@ -2961,7 +2969,7 @@ private fun SettingScreen(
                     shape = RoundedCornerShape(99.dp)
                 ) {
                     Text(
-                        text = "v4.9-SE-r2",
+                        text = "v4.9-SE-r4",
                         color = if (isDark) Color(0xFF86EFAC) else Color(0xFF15803D),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -3033,7 +3041,7 @@ private fun SettingScreen(
                         SettingsGroupCard(cardBg, cardBorder) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("SRF V4 Native", color = titleCol, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
-                                Text("Versi: v4.9-SE-r2 (versionCode 65)", color = subCol, fontSize = 12.sp)
+                                Text("Versi: v4.9-SE-r4 (versionCode 67)", color = subCol, fontSize = 12.sp)
                                 Text("Perangkat: ${settings.deviceName}", color = subCol, fontSize = 12.sp)
                                 Text("Cache lokal: ${paketList.size} resi tersimpan", color = subCol, fontSize = 12.sp)
                                 Text("Status jaringan: ${if (isOnline) "Online" else "Offline"}", color = if (isOnline) Color(0xFF16A34A) else Color(0xFFDC2626), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)

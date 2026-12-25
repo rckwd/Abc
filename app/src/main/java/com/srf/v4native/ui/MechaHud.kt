@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -198,5 +201,23 @@ fun MechaLaserOverlay(
             strokeWidth = 3f,
             cap = StrokeCap.Round
         )
+    }
+}
+
+
+@Composable
+fun chamferedShape(cut: Dp = 10.dp): Shape {
+    val cutPx = with(LocalDensity.current) { cut.toPx() }
+    return GenericShape { size, _ ->
+        val c = cutPx.coerceAtMost(minOf(size.width, size.height) * 0.3f)
+        moveTo(c, 0f)
+        lineTo(size.width - c, 0f)
+        lineTo(size.width, c)
+        lineTo(size.width, size.height - c)
+        lineTo(size.width - c, size.height)
+        lineTo(c, size.height)
+        lineTo(0f, size.height - c)
+        lineTo(0f, c)
+        close()
     }
 }
