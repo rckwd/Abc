@@ -12,8 +12,8 @@ android {
         applicationId = "com.srf.v4native"
         minSdk = 24
         targetSdk = 34
-        versionCode = 67
-        versionName = "4.9-SE-r4"
+        versionCode = 68
+        versionName = "4.9-SE-r5"
     }
 
     buildTypes {

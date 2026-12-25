@@ -98,7 +98,7 @@ class PrefsManager(context: Context) {
             apiKey = prefs.getString("api_key", "") ?: "",
             deviceName = prefs.getString("device_name", "HP-PACKING") ?: "HP-PACKING",
             lastUpdated = prefs.getString("last_updated", "-") ?: "-",
-            themeMode = prefs.getString("theme_mode", "Dark") ?: "Dark",
+            themeMode = prefs.getString("theme_mode_se", "Dark") ?: "Dark",
             accentColor = prefs.getString("accent_color", "Biru") ?: "Biru",
             fontScaleMode = prefs.getString("font_scale_mode", "Normal") ?: "Normal",
             showStatsStrip = prefs.getBoolean("show_stats_strip", true),
@@ -150,7 +150,7 @@ class PrefsManager(context: Context) {
             .putString("api_key", s.apiKey.trim())
             .putString("device_name", s.deviceName.trim().ifEmpty { "HP-PACKING" })
             .putString("last_updated", s.lastUpdated)
-            .putString("theme_mode", s.themeMode)
+            .putString("theme_mode_se", s.themeMode)
             .putString("accent_color", s.accentColor)
             .putString("font_scale_mode", s.fontScaleMode)
             .putBoolean("show_stats_strip", s.showStatsStrip)

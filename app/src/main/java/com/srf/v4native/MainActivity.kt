@@ -111,6 +111,8 @@ import com.srf.v4native.ui.AppPopup
 import com.srf.v4native.ui.BannerState
 import com.srf.v4native.ui.MechaLaserOverlay
 import com.srf.v4native.ui.MechaPalette
+import com.srf.v4native.ui.MechaBevelPanel
+import com.srf.v4native.ui.MechaHudDivider
 import com.srf.v4native.ui.MechaRobotAvatar
 import com.srf.v4native.ui.chamferedShape
 import com.srf.v4native.ui.BarcodeCameraView
@@ -645,7 +647,7 @@ private fun TopAppHeader(
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                MechaRobotAvatar(isOnline = isOnline, mode = robotMode, sizeDp = 48.dp)
+                MechaRobotAvatar(isOnline = isOnline, mode = robotMode, sizeDp = 56.dp)
                 Spacer(Modifier.width(9.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -655,7 +657,7 @@ private fun TopAppHeader(
                             shape = RoundedCornerShape(99.dp)
                         ) {
                             Text(
-                                text = "v4.9-SE-r4",
+                                text = "v4.9-SE-r5",
                                 color = if (isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -780,7 +782,7 @@ private fun BottomNavBar(current: MainScreen, onSelect: (MainScreen) -> Unit) {
 
     Surface(color = bg, shadowElevation = 6.dp) {
         Column {
-            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(lineCol))
+            MechaHudDivider(color = MechaPalette.Green)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -793,22 +795,26 @@ private fun BottomNavBar(current: MainScreen, onSelect: (MainScreen) -> Unit) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
                         modifier = Modifier
-                            .size(50.dp)
+                            .size(54.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF2563EB))
-                            .border(3.dp, Color(0xFFBFDBFE), CircleShape)
+                            .background(MechaPalette.Green.copy(alpha = 0.22f))
+                            .border(2.dp, MechaPalette.Green, CircleShape)
+                            .padding(4.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF0A2422))
+                            .border(1.5.dp, MechaPalette.Cyan, CircleShape)
                             .clickable { onSelect(MainScreen.SCAN_KIRIM) },
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
                             painter = painterResource(R.drawable.ic_barcode_scan),
                             contentDescription = "Scan Kirim",
-                            colorFilter = ColorFilter.tint(Color.White),
+                            colorFilter = ColorFilter.tint(MechaPalette.Green),
                             modifier = Modifier.size(24.dp)
                         )
                     }
                     Spacer(Modifier.height(2.dp))
-                    Text("Scan Kirim", color = Color(0xFF2563EB), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("Scan Kirim", color = MechaPalette.Green, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 NavTabItem("Scan Retur", Icons.Default.Replay, current == MainScreen.SCAN_RETUR, isDark) { onSelect(MainScreen.SCAN_RETUR) }
                 NavTabItem("Setting", Icons.Default.Settings, current == MainScreen.SETTING, isDark) { onSelect(MainScreen.SETTING) }
@@ -825,7 +831,7 @@ private fun NavTabItem(
     isDark: Boolean,
     onClick: () -> Unit
 ) {
-    val active = if (isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
+    val active = if (isDark) MechaPalette.Green else Color(0xFF2563EB)
     val idle = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
     val tint = if (selected) active else idle
     Column(
@@ -1029,25 +1035,40 @@ private fun CleanKpiCard(
     onClick: () -> Unit
 ) {
     val isDarkCard = cardBg != Color.White
-    val kpiShape = if (isDarkCard) chamferedShape(10.dp) else RoundedCornerShape(14.dp)
-    val kpiBorder = if (isDarkCard) accent.copy(alpha = 0.7f) else cardBorder
-    Card(
-        modifier = modifier.clickable { onClick() },
-        colors = CardDefaults.cardColors(containerColor = if (isDarkCard) MechaPalette.Card else cardBg),
-        border = BorderStroke(if (isDarkCard) 1.3.dp else 1.dp, kpiBorder),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isDarkCard) 4.dp else 1.dp),
-        shape = kpiShape
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(if (isDarkCard) accent.copy(alpha = 0.08f) else Color.Transparent)
-                .padding(vertical = 13.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+    if (isDarkCard) {
+        MechaBevelPanel(
+            accentColor = accent,
+            cut = 10.dp,
+            modifier = modifier,
+            onClick = onClick
         ) {
-            Text(count.toString(), color = accent, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-            Spacer(Modifier.height(3.dp))
-            Text(label, color = subCol, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 14.dp, horizontal = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(count.toString(), color = accent, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.height(3.dp))
+                Text(label, color = MechaPalette.TextMain.copy(alpha = 0.85f), fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    } else {
+        Card(
+            modifier = modifier.clickable { onClick() },
+            colors = CardDefaults.cardColors(containerColor = cardBg),
+            border = BorderStroke(1.dp, cardBorder),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(count.toString(), color = accent, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.height(3.dp))
+                Text(label, color = subCol, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
@@ -2969,7 +2990,7 @@ private fun SettingScreen(
                     shape = RoundedCornerShape(99.dp)
                 ) {
                     Text(
-                        text = "v4.9-SE-r4",
+                        text = "v4.9-SE-r5",
                         color = if (isDark) Color(0xFF86EFAC) else Color(0xFF15803D),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -3041,7 +3062,7 @@ private fun SettingScreen(
                         SettingsGroupCard(cardBg, cardBorder) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("SRF V4 Native", color = titleCol, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
-                                Text("Versi: v4.9-SE-r4 (versionCode 67)", color = subCol, fontSize = 12.sp)
+                                Text("Versi: v4.9-SE-r5 (versionCode 68)", color = subCol, fontSize = 12.sp)
                                 Text("Perangkat: ${settings.deviceName}", color = subCol, fontSize = 12.sp)
                                 Text("Cache lokal: ${paketList.size} resi tersimpan", color = subCol, fontSize = 12.sp)
                                 Text("Status jaringan: ${if (isOnline) "Online" else "Offline"}", color = if (isOnline) Color(0xFF16A34A) else Color(0xFFDC2626), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
