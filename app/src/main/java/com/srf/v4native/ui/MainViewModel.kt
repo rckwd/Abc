@@ -87,6 +87,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
 
     private var autoPushJob: Job? = null
+    private var periodicSyncJob: Job? = null
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
@@ -133,15 +134,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_isOnline.value && cur.autoSyncEnabled && cur.autoPullOnOpen && cur.appUrl.contains("/exec")) {
             pullData(silent = true)
         }
+        restartPeriodicSync()
+    }
+
+    private fun restartPeriodicSync() {
+        periodicSyncJob?.cancel()
+        val s = _settings.value
+        if (!s.autoSyncEnabled) return
+        val intervalMs = s.syncIntervalMinutes.coerceIn(1, 60) * 60_000L
+        periodicSyncJob = viewModelScope.launch {
+            while (true) {
+                delay(intervalMs)
+                val cur = _settings.value
+                if (cur.autoSyncEnabled && _isOnline.value && cur.appUrl.contains("/exec") && !_isSyncing.value) {
+                    pullData(silent = true, mode = "kirim")
+                }
+            }
+        }
     }
 
     fun dismissBanner() { _banner.value = null }
     fun dismissPopup() { _activePopup.value = null }
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
-        val next = transform(_settings.value)
+        val prev = _settings.value
+        val next = transform(prev)
         _settings.value = next
         prefs.save(next)
+        if (prev.autoSyncEnabled != next.autoSyncEnabled || prev.syncIntervalMinutes != next.syncIntervalMinutes) {
+            restartPeriodicSync()
+        }
     }
 
     fun saveSyncConfig(deviceName: String, appUrl: String, apiKey: String) {

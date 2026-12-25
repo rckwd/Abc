@@ -111,6 +111,7 @@ import com.srf.v4native.ui.AppPopup
 import com.srf.v4native.ui.BannerState
 import com.srf.v4native.ui.MechaLaserOverlay
 import com.srf.v4native.ui.MechaPalette
+import com.srf.v4native.ui.MechaBackdrop
 import com.srf.v4native.ui.MechaBevelPanel
 import com.srf.v4native.ui.MechaGateIntroOverlay
 import com.srf.v4native.ui.MechaHudDivider
@@ -471,11 +472,15 @@ private fun SrfApp(vm: MainViewModel, isDark: Boolean) {
             }
         }
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(if (isFullScanner) PaddingValues(0.dp) else padding)
         ) {
+            if (!isFullScanner) {
+                MechaBackdrop()
+            }
+            Column(modifier = Modifier.fillMaxSize()) {
             if (!isFullScanner && banner != null) {
                 BannerStrip(banner = banner!!, onDismiss = { vm.dismissBanner() })
             }
@@ -576,6 +581,7 @@ private fun SrfApp(vm: MainViewModel, isDark: Boolean) {
                     isDark = isDark,
                     onOpenSync = { showSyncDialog = true }
                 )
+            }
             }
         }
     }
@@ -953,12 +959,11 @@ private fun HomeCleanScreen(
             }
         }
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth().clickable { onOpenLaporan() },
-                colors = CardDefaults.cardColors(containerColor = cardBg),
-                border = BorderStroke(1.dp, cardBorder),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                shape = RoundedCornerShape(14.dp)
+            MechaBevelPanel(
+                accentColor = MechaPalette.Cyan,
+                cut = 12.dp,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onOpenLaporan
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
@@ -966,25 +971,24 @@ private fun HomeCleanScreen(
                 ) {
                     Box(
                         modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
-                            .background(if (isDark) Color(0xFF1E3A8A) else Color(0xFFDBEAFE)),
+                            .background(Color(0xFF0C2A4A)),
                         contentAlignment = Alignment.Center
                     ) { Text("📊", fontSize = 17.sp) }
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Laporan & Rekap Lengkap", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("Shopee, TikTok, Lazada · ${paketList.size} total resi", color = subCol, fontSize = 10.5.sp)
+                        Text("Laporan & Rekap Lengkap", color = MechaPalette.TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Shopee, TikTok, Lazada · ${paketList.size} total resi", color = MechaPalette.TextSub, fontSize = 10.5.sp)
                     }
-                    Text("›", color = subCol, fontSize = 20.sp)
+                    Text("›", color = MechaPalette.Cyan, fontSize = 20.sp)
                 }
             }
         }
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth().clickable { onOpenSos() },
-                colors = CardDefaults.cardColors(containerColor = cardBg),
-                border = BorderStroke(1.dp, if (isDark) Color(0xFF7F1D1D) else cardBorder),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                shape = RoundedCornerShape(14.dp)
+            MechaBevelPanel(
+                accentColor = MechaPalette.Red,
+                cut = 12.dp,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onOpenSos
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
@@ -992,25 +996,25 @@ private fun HomeCleanScreen(
                 ) {
                     Box(
                         modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
-                            .background(if (isDark) Color(0xFF450A0A) else Color(0xFFFEE2E2)),
+                            .background(Color(0xFF450A0A)),
                         contentAlignment = Alignment.Center
                     ) { Text("🚨", fontSize = 17.sp) }
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Mode DARURAT (SOS)", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Mode DARURAT (SOS)", color = MechaPalette.TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Text(
                             if (sosCount > 0) "Offline siap · $sosCount resi lokal" else "Scan lokal saat offline",
-                            color = subCol, fontSize = 10.5.sp
+                            color = MechaPalette.TextSub, fontSize = 10.5.sp
                         )
                     }
-                    Text("›", color = subCol, fontSize = 20.sp)
+                    Text("›", color = MechaPalette.Red, fontSize = 20.sp)
                 }
             }
         }
         item {
-            Surface(
-                color = if (isDark) Color(0xFF1E293B) else Color(0xFFF1F5F9),
-                shape = RoundedCornerShape(14.dp),
+            MechaBevelPanel(
+                accentColor = MechaPalette.Green.copy(alpha = 0.7f),
+                cut = 10.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -1020,13 +1024,14 @@ private fun HomeCleanScreen(
                 ) {
                     Text(
                         "Tarik cepat hanya mengambil Belum Discan (Dicetak) & Batal Sebelum Scan. Tarik penuh ada di tombol atas / Laporan.",
-                        color = subCol, fontSize = 10.5.sp, modifier = Modifier.weight(1f)
+                        color = MechaPalette.TextSub, fontSize = 10.sp, modifier = Modifier.weight(1f)
                     )
                     Button(
                         onClick = onPullQuick,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = chamferedShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MechaPalette.Green, contentColor = Color(0xFF04101A)),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                    ) { Text("↓ Refresh", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    ) { Text("↓ Refresh", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold) }
                 }
             }
         }
@@ -1258,14 +1263,11 @@ private fun HomeScreen(
                                 isHighlight -> Color(0xFF22C55E)
                                 else -> cardBorder
                             }
-                            Card(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { onOpenStatus(label, "SEMUA") },
-                                colors = CardDefaults.cardColors(containerColor = tileBg),
-                                border = BorderStroke(if (isHighlight) 1.5.dp else 1.dp, tileBorder),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                                shape = RoundedCornerShape(12.dp)
+                            MechaBevelPanel(
+                                accentColor = if (isHighlight) MechaPalette.Green else accent.copy(alpha = 0.78f),
+                                cut = 9.dp,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onOpenStatus(label, "SEMUA") }
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -1283,9 +1285,9 @@ private fun HomeScreen(
                                             "Gagal Kirim" -> "Gagal / RTS"
                                             else -> label
                                         },
-                                        color = subCol,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Medium,
+                                        color = MechaPalette.TextMain.copy(alpha = 0.85f),
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1293,7 +1295,7 @@ private fun HomeScreen(
                                     Text(
                                         text = cnt.toString(),
                                         color = accent,
-                                        fontSize = 16.sp,
+                                        fontSize = 17.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
                                 }
@@ -1304,16 +1306,13 @@ private fun HomeScreen(
             }
         }
 
-        // Clean Mode DARURAT card
+        // Mecha Mode DARURAT card
         item {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpenSos() },
-                colors = CardDefaults.cardColors(containerColor = cardBg),
-                border = BorderStroke(1.dp, if (isDark) Color(0xFF7F1D1D) else cardBorder),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                shape = RoundedCornerShape(14.dp)
+            MechaBevelPanel(
+                accentColor = MechaPalette.Red,
+                cut = 10.dp,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onOpenSos
             ) {
                 Row(
                     modifier = Modifier
@@ -1325,21 +1324,21 @@ private fun HomeScreen(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (isDark) Color(0xFF450A0A) else Color(0xFFFEE2E2)),
+                            .background(Color(0xFF450A0A)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text("📢", fontSize = 16.sp)
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Mode DARURAT", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Mode DARURAT", color = MechaPalette.TextMain, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Text(
                             text = if (sosCount > 0) "Scan lokal saat offline · $sosCount resi tersimpan" else "Scan lokal saat offline",
-                            color = subCol,
+                            color = MechaPalette.TextSub,
                             fontSize = 10.sp
                         )
                     }
-                    Text("›", color = subCol, fontSize = 18.sp)
+                    Text("›", color = MechaPalette.Red, fontSize = 18.sp)
                 }
             }
         }
@@ -1368,12 +1367,18 @@ private fun MarketplaceCard(
         selected && isDark -> Color(0xFF0C2A4A)
         else -> MaterialTheme.colorScheme.surface
     }
-    Card(
-        modifier = modifier.clickable { onClick() },
-        colors = CardDefaults.cardColors(containerColor = bgColor),
-        border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        shape = RoundedCornerShape(12.dp)
+    val mpAccent = when {
+        !enabled -> MechaPalette.Red
+        selected -> MechaPalette.Green
+        name == "Shopee" -> Color(0xFFFF6B35)
+        name == "TikTok" -> MechaPalette.Cyan
+        else -> Color(0xFFA855F7)
+    }
+    MechaBevelPanel(
+        accentColor = mpAccent,
+        cut = 10.dp,
+        modifier = modifier,
+        onClick = onClick
     ) {
         Column(
             modifier = Modifier
@@ -1390,15 +1395,15 @@ private fun MarketplaceCard(
                     .clip(RoundedCornerShape(7.dp))
             )
             Spacer(Modifier.height(4.dp))
-            Text(name, color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Medium)
+            Text(name, color = MechaPalette.TextSub, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 text = count.toString(),
-                color = if (enabled) MaterialTheme.colorScheme.onSurface else Color(0xFFDC2626),
-                fontSize = 15.sp,
+                color = if (enabled) MechaPalette.TextMain else MechaPalette.Red,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.ExtraBold
             )
             if (!enabled) {
-                Text("OFF", color = Color(0xFFDC2626), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                Text("OFF", color = MechaPalette.Red, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

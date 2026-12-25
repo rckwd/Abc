@@ -750,3 +750,36 @@ fun MechaGateIntroOverlay(onFinished: () -> Unit) {
         }
     }
 }
+
+
+@Composable
+fun MechaBackdrop(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        // Subtle dark metallic radial gradient
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFF061322), Color(0xFF040B14), Color(0xFF030810))
+            )
+        )
+        // Subtle tech grid
+        val step = 52f
+        val gridCol = MechaPalette.Cyan.copy(alpha = 0.045f)
+        var x = 0f
+        while (x < w) {
+            drawLine(gridCol, Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
+            x += step
+        }
+        var y = 0f
+        while (y < h) {
+            drawLine(gridCol, Offset(0f, y), Offset(w, y), strokeWidth = 1f)
+            y += step
+        }
+        // Subtle glowing diagonal corner accents
+        drawLine(MechaPalette.Green.copy(alpha = 0.14f), Offset(0f, 0f), Offset(w * 0.42f, h * 0.10f), strokeWidth = 4f)
+        drawLine(MechaPalette.Cyan.copy(alpha = 0.12f), Offset(w, 0f), Offset(w * 0.62f, h * 0.09f), strokeWidth = 4f)
+        drawLine(MechaPalette.Green.copy(alpha = 0.10f), Offset(0f, h), Offset(w * 0.38f, h * 0.90f), strokeWidth = 3f)
+        drawLine(MechaPalette.Cyan.copy(alpha = 0.10f), Offset(w, h), Offset(w * 0.62f, h * 0.90f), strokeWidth = 3f)
+    }
+}
