@@ -325,25 +325,7 @@ fun BarcodeCameraView(
                     .border(if (lockedActive) 3.dp else 2.dp, boxColor, RoundedCornerShape(14.dp))
                     .padding(horizontal = 10.dp, vertical = 10.dp)
             ) {
-                val travelPx = ((clampedH - 24f).coerceAtLeast(16f) * density.density)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .offset { IntOffset(0, (laserProgress * travelPx).roundToInt()) }
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color.Transparent,
-                                    if (lockedActive) Color(0xFF7DD3FC) else Color(0xFF4ADE80),
-                                    boxColor,
-                                    if (lockedActive) Color(0xFF7DD3FC) else Color(0xFF4ADE80),
-                                    Color.Transparent
-                                )
-                            ),
-                            shape = RoundedCornerShape(2.dp)
-                        )
-                )
+                // Laser dalam kotak bidik dimatikan (r10): fokus pakai 1 laser dari VISOR MechaHud
             }
 
             // 4 handle sudut untuk resize simetris dari tengah
