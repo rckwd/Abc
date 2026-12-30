@@ -272,6 +272,42 @@ class FeedbackHelper(private val context: Context) {
         mainHandler.postDelayed({ speak("resi tidak dikenal", settings.soundVolume) }, 220L)
     }
 
+    fun playGateIntro(settings: AppSettings) {
+        if (!settings.soundEnabled) return
+        if (settings.gateAudioUri.isNotBlank()) {
+            val played = playUri(settings.gateAudioUri, settings.soundVolume)
+            if (played) return
+        }
+        // Fallback ringan sintetis (tanpa MP3 ditanam)
+        playFrequency(180, 140, (settings.soundVolume * 0.55f).toInt().coerceIn(5, 100))
+        mainHandler.postDelayed({
+            playFrequency(320, 150, (settings.soundVolume * 0.6f).toInt().coerceIn(5, 100))
+        }, 160L)
+        mainHandler.postDelayed({
+            playFrequency(880, 90, (settings.soundVolume * 0.65f).toInt().coerceIn(5, 100))
+        }, 980L)
+    }
+
+    fun playHudToggle(settings: AppSettings, open: Boolean) {
+        if (!settings.soundEnabled) return
+        val uri = if (open) settings.panelOpenAudioUri else settings.panelCloseAudioUri
+        if (uri.isNotBlank()) {
+            val played = playUri(uri, settings.soundVolume)
+            if (played) return
+        }
+        if (open) {
+            playFrequency(280, 35, (settings.soundVolume * 0.5f).toInt().coerceIn(5, 100))
+            mainHandler.postDelayed({
+                playFrequency(720, 45, (settings.soundVolume * 0.55f).toInt().coerceIn(5, 100))
+            }, 34L)
+        } else {
+            playFrequency(620, 30, (settings.soundVolume * 0.45f).toInt().coerceIn(5, 100))
+            mainHandler.postDelayed({
+                playFrequency(240, 40, (settings.soundVolume * 0.45f).toInt().coerceIn(5, 100))
+            }, 30L)
+        }
+    }
+
     fun vibrate(ok: Boolean, intensity: String = "Sedang") {
         val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val mgr = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager

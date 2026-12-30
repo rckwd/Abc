@@ -411,6 +411,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val cDicetak = matches.firstOrNull { it.status == "Dicetak" }
                 if (cBatal != null) {
                     val kurirB = detectCourier(cBatal.kurir, resi)
+                    updateSettings { it.copy(seenBatalResis = it.seenBatalResis + resi.trim().uppercase()) }
                     feedback.playBatalWarning(s)
                     if (s.vibrateEnabled) feedback.vibrate(false, s.vibrateIntensity)
                     _banner.value = BannerState("PAKET DIBATALKAN: $resi. TARIK PAKETNYA!", true)

@@ -29,7 +29,8 @@ data class AppSettings(
     val lastUpdated: String = "-",
     val themeMode: String = "Dark", // "Light", "Dark", "System"
     val accentColor: String = "Biru", // "Biru", "Hijau"
-    val fontScaleMode: String = "Normal", // "Kecil", "Normal", "Besar"
+    val fontScaleMode: String = "Normal", // legacy
+    val uiScalePercent: Int = 100, // 65..125 (density + fontScale)
     val showStatsStrip: Boolean = true,
     val vibrateIntensity: String = "Sedang", // "Rendah", "Sedang", "Tinggi"
     val autoSyncEnabled: Boolean = true,
@@ -51,6 +52,15 @@ data class AppSettings(
     val okAudioName: String = "",
     val dupAudioUri: String = "",
     val dupAudioName: String = "",
+    // Audio HUD / Robot opsional (pilih MP3 manual, 0 file ditanam di APK)
+    val gateAudioUri: String = "",
+    val gateAudioName: String = "",
+    val panelOpenAudioUri: String = "",
+    val panelOpenAudioName: String = "",
+    val panelCloseAudioUri: String = "",
+    val panelCloseAudioName: String = "",
+    // Resi batal yang sudah pernah discan/ditolak (biar list Batal Hari Ini bersih)
+    val seenBatalResis: Set<String> = emptySet(),
     // Peringatan & Template TTS Editable
     val multiQtyAlertEnabled: Boolean = true,
     val multiQtyTtsTemplate: String = "cek {kurir} berisi {qty}",
@@ -101,6 +111,7 @@ class PrefsManager(context: Context) {
             themeMode = prefs.getString("theme_mode_se", "Dark") ?: "Dark",
             accentColor = prefs.getString("accent_color", "Biru") ?: "Biru",
             fontScaleMode = prefs.getString("font_scale_mode", "Normal") ?: "Normal",
+            uiScalePercent = prefs.getInt("ui_scale_percent", 100).coerceIn(65, 125),
             showStatsStrip = prefs.getBoolean("show_stats_strip", true),
             vibrateIntensity = prefs.getString("vibrate_intensity", "Sedang") ?: "Sedang",
             autoSyncEnabled = prefs.getBoolean("auto_sync_enabled", true),
@@ -122,6 +133,13 @@ class PrefsManager(context: Context) {
             okAudioName = prefs.getString("ok_audio_name", "") ?: "",
             dupAudioUri = prefs.getString("dup_audio_uri", "") ?: "",
             dupAudioName = prefs.getString("dup_audio_name", "") ?: "",
+            gateAudioUri = prefs.getString("gate_audio_uri", "") ?: "",
+            gateAudioName = prefs.getString("gate_audio_name", "") ?: "",
+            panelOpenAudioUri = prefs.getString("panel_open_audio_uri", "") ?: "",
+            panelOpenAudioName = prefs.getString("panel_open_audio_name", "") ?: "",
+            panelCloseAudioUri = prefs.getString("panel_close_audio_uri", "") ?: "",
+            panelCloseAudioName = prefs.getString("panel_close_audio_name", "") ?: "",
+            seenBatalResis = (prefs.getStringSet("seen_batal_resis", emptySet()) ?: emptySet()).toSet(),
             multiQtyAlertEnabled = prefs.getBoolean("multi_qty_alert_enabled", true),
             multiQtyTtsTemplate = prefs.getString("multi_qty_tts", "cek {kurir} berisi {qty}") ?: "cek {kurir} berisi {qty}",
             batalTtsTemplate = prefs.getString("batal_tts", "paket dibatalkan, tarik paketnya") ?: "paket dibatalkan, tarik paketnya",
@@ -153,6 +171,7 @@ class PrefsManager(context: Context) {
             .putString("theme_mode_se", s.themeMode)
             .putString("accent_color", s.accentColor)
             .putString("font_scale_mode", s.fontScaleMode)
+            .putInt("ui_scale_percent", s.uiScalePercent.coerceIn(65, 125))
             .putBoolean("show_stats_strip", s.showStatsStrip)
             .putString("vibrate_intensity", s.vibrateIntensity)
             .putBoolean("auto_sync_enabled", s.autoSyncEnabled)
@@ -174,6 +193,13 @@ class PrefsManager(context: Context) {
             .putString("ok_audio_name", s.okAudioName)
             .putString("dup_audio_uri", s.dupAudioUri)
             .putString("dup_audio_name", s.dupAudioName)
+            .putString("gate_audio_uri", s.gateAudioUri)
+            .putString("gate_audio_name", s.gateAudioName)
+            .putString("panel_open_audio_uri", s.panelOpenAudioUri)
+            .putString("panel_open_audio_name", s.panelOpenAudioName)
+            .putString("panel_close_audio_uri", s.panelCloseAudioUri)
+            .putString("panel_close_audio_name", s.panelCloseAudioName)
+            .putStringSet("seen_batal_resis", s.seenBatalResis)
             .putBoolean("multi_qty_alert_enabled", s.multiQtyAlertEnabled)
             .putString("multi_qty_tts", s.multiQtyTtsTemplate)
             .putString("batal_tts", s.batalTtsTemplate)

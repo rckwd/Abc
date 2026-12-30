@@ -16,6 +16,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -142,11 +144,7 @@ class MainActivity : ComponentActivity() {
             }
             val accentPrimary = if (settings.accentColor == "Hijau") Color(0xFF16A34A) else Color(0xFF2563EB)
             val accentDark = if (settings.accentColor == "Hijau") Color(0xFF22C55E) else Color(0xFF3B82F6)
-            val fontScale = when (settings.fontScaleMode) {
-                "Kecil" -> 0.9f
-                "Besar" -> 1.12f
-                else -> 1.0f
-            }
+            val uiScale = (settings.uiScalePercent.coerceIn(65, 125)) / 100f
             val baseDensity = LocalDensity.current
             val colorScheme = if (isDark) {
                 darkColorScheme(
@@ -169,7 +167,7 @@ class MainActivity : ComponentActivity() {
                     onSurface = Color(0xFF0F172A)
                 )
             }
-            CompositionLocalProvider(LocalDensity provides Density(baseDensity.density, fontScale = fontScale)) {
+            CompositionLocalProvider(LocalDensity provides Density(baseDensity.density * uiScale, fontScale = uiScale)) {
                 MaterialTheme(colorScheme = colorScheme) {
                     SrfApp(vm = vm, isDark = isDark)
                 }
@@ -180,6 +178,56 @@ class MainActivity : ComponentActivity() {
 
 private fun formatTime(ms: Long): String =
     SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(ms))
+
+private fun getAppVersionInfo(context: Context): Pair<String, Long> = try {
+    val pkg = context.packageManager.getPackageInfo(context.packageName, 0)
+    val verName = pkg.versionName ?: "4.9-SE-r11"
+    val verCode = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+        pkg.longVersionCode
+    } else {
+        @Suppress("DEPRECATION")
+        pkg.versionCode.toLong()
+    }
+    verName to verCode
+} catch (_: Exception) {
+    "4.9-SE-r11" to 74L
+}
+
+private fun isBatalInDateFilter(p: PaketEntity, filter: String): Boolean {
+    if (filter == "SEMUA") return true
+    val ms = parseHomeDateMillis(p.tanggal) ?: p.updatedAt
+    val calNow = java.util.Calendar.getInstance()
+    val calItem = java.util.Calendar.getInstance().apply { timeInMillis = ms }
+    val sameDay = calNow.get(java.util.Calendar.YEAR) == calItem.get(java.util.Calendar.YEAR) &&
+        calNow.get(java.util.Calendar.DAY_OF_YEAR) == calItem.get(java.util.Calendar.DAY_OF_YEAR)
+    return when (filter) {
+        "HARI_INI" -> sameDay
+        "KEMARIN" -> {
+            val yest = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, -1) }
+            yest.get(java.util.Calendar.YEAR) == calItem.get(java.util.Calendar.YEAR) &&
+                yest.get(java.util.Calendar.DAY_OF_YEAR) == calItem.get(java.util.Calendar.DAY_OF_YEAR)
+        }
+        "7_HARI" -> {
+            val weekAgo = System.currentTimeMillis() - (7L * 24L * 60L * 60L * 1000L)
+            ms >= weekAgo
+        }
+        else -> true
+    }
+}
+
+private fun isBatalHariIniUnseen(p: PaketEntity, seen: Set<String>): Boolean =
+    isBatalInDateFilter(p, "HARI_INI") && p.resi.trim().uppercase() !in seen
+
+private fun matchMiniMp(platform: String, filter: String): Boolean {
+    if (filter == "ALL") return true
+    val p = platform.lowercase()
+    return when (filter) {
+        "SP" -> p.contains("shopee") || p == "sp"
+        "TT" -> p.contains("tiktok") || p == "tt"
+        "LZ" -> p.contains("lazada") || p == "lz"
+        else -> true
+    }
+}
 
 private fun copyToClipboard(context: Context, label: String, text: String) {
     val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -634,7 +682,7 @@ private fun SrfApp(vm: MainViewModel, isDark: Boolean) {
     }
 
     if (showGateIntro) {
-        MechaGateIntroOverlay(onFinished = { showGateIntro = false })
+        MechaGateIntroOverlay(onFinished = { showGateIntro = false }, onBootSound = { vm.feedback.playGateIntro(settings) })
     }
 }
 
@@ -666,23 +714,15 @@ private fun TopAppHeader(
                 MechaRobotAvatar(isOnline = isOnline, mode = robotMode, sizeDp = 56.dp)
                 Spacer(Modifier.width(9.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("SRF V4 SE", color = if (isDark) MechaPalette.Green else fg, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, lineHeight = 16.sp)
-                        Surface(
-                            color = if (isDark) Color(0xFF1E3A8A) else Color(0xFFDBEAFE),
-                            shape = RoundedCornerShape(99.dp)
-                        ) {
-                            Text(
-                                text = "v4.9-SE-r6",
-                                color = if (isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8),
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                            )
-                        }
-                    }
                     Text(
-                        text = "HP: ${settings.deviceName} · Upd ${settings.lastUpdated}",
+                        text = "SRF V4 SE",
+                        color = if (isDark) MechaPalette.Green else fg,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 14.sp,
+                        lineHeight = 16.sp
+                    )
+                    Text(
+                        text = "Terakhir update ${settings.lastUpdated}",
                         color = sub,
                         fontSize = 10.sp,
                         maxLines = 1,
@@ -709,16 +749,18 @@ private fun TopAppHeader(
                         Icon(Icons.Default.Settings, contentDescription = "Sync Config", tint = fg, modifier = Modifier.size(17.dp))
                     }
                 }
-                Spacer(Modifier.width(5.dp))
-                Surface(
-                    color = Color(0xFF065F46),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .height(34.dp)
-                        .clickable { onPull() }
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 9.dp)) {
-                        Text("↓ TARIK", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                if (!settings.autoSyncEnabled) {
+                    Spacer(Modifier.width(5.dp))
+                    Surface(
+                        color = Color(0xFF065F46),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .height(34.dp)
+                            .clickable { onPull() }
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 9.dp)) {
+                            Text("↓ TARIK", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                        }
                     }
                 }
                 Spacer(Modifier.width(5.dp))
@@ -731,7 +773,7 @@ private fun TopAppHeader(
                             .clickable { onPush() }
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
-                            Text("↑ KIRIM", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                            Text("↑ PUSH", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                         }
                     }
                 }
@@ -900,8 +942,8 @@ private fun HomeCleanScreen(
             c.get(java.util.Calendar.YEAR) == y && c.get(java.util.Calendar.DAY_OF_YEAR) == d
         }
     }
-    val batalTidakDikirimCnt = remember(paketList) {
-        paketList.count { it.status == "Batal" && isBatalTidakDikirim(it) }
+    val batalTidakDikirimCnt = remember(paketList, settings.seenBatalResis) {
+        paketList.count { it.status == "Batal" && isBatalTidakDikirim(it) && isBatalHariIniUnseen(it, settings.seenBatalResis) }
     }
     val batalBelumCnt = remember(paketList, returnedResis) {
         paketList.count { isActiveBatal(it, returnedResis) }
@@ -976,7 +1018,7 @@ private fun HomeCleanScreen(
                     ) { Text("📊", fontSize = 17.sp) }
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Laporan & Rekap Lengkap", color = MechaPalette.TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Laporan & Rekap Lengkap", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Text("Shopee, TikTok, Lazada · ${paketList.size} total resi", color = MechaPalette.TextSub, fontSize = 10.5.sp)
                     }
                     Text("›", color = MechaPalette.Cyan, fontSize = 20.sp)
@@ -1001,7 +1043,7 @@ private fun HomeCleanScreen(
                     ) { Text("🚨", fontSize = 17.sp) }
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Mode DARURAT (SOS)", color = MechaPalette.TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Mode DARURAT (SOS)", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Text(
                             if (sosCount > 0) "Offline siap · $sosCount resi lokal" else "Scan lokal saat offline",
                             color = MechaPalette.TextSub, fontSize = 10.5.sp
@@ -1065,7 +1107,7 @@ private fun CleanKpiCard(
             ) {
                 Text(count.toString(), color = accent, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.height(3.dp))
-                Text(label, color = MechaPalette.TextMain.copy(alpha = 0.85f), fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(label, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f), fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     } else {
@@ -1285,7 +1327,7 @@ private fun HomeScreen(
                                             "Gagal Kirim" -> "Gagal / RTS"
                                             else -> label
                                         },
-                                        color = MechaPalette.TextMain.copy(alpha = 0.85f),
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
                                         fontSize = 9.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
@@ -1331,7 +1373,7 @@ private fun HomeScreen(
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Mode DARURAT", color = MechaPalette.TextMain, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Mode DARURAT", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Text(
                             text = if (sosCount > 0) "Scan lokal saat offline · $sosCount resi tersimpan" else "Scan lokal saat offline",
                             color = MechaPalette.TextSub,
@@ -1398,7 +1440,7 @@ private fun MarketplaceCard(
             Text(name, color = MechaPalette.TextSub, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 text = count.toString(),
-                color = if (enabled) MechaPalette.TextMain else MechaPalette.Red,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MechaPalette.Red,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.ExtraBold
             )
@@ -2195,13 +2237,24 @@ private fun ScanKirimScreen(
     var torchOn by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf<String?>(null) }
     var manualInput by remember { mutableStateOf("") }
+    var expandedPanel by remember { mutableStateOf<String?>(null) } // "DICETAK" | "SCAN_TODAY" | "BATAL" | null
 
     val returnedResis = remember(scanList) { scanList.filter { it.jenis == "RETUR" }.map { it.resi.uppercase() }.toSet() }
     val antreanKeluar = remember(scanList) { scanList.filter { it.jenis == "KELUAR" && !it.synced } }
     val queuedKeluarResis = remember(antreanKeluar) { antreanKeluar.map { it.resi.uppercase() }.toSet() }
     val dicetakList = remember(paketList, queuedKeluarResis) { paketList.filter { it.status == "Dicetak" && it.resi.uppercase() !in queuedKeluarResis } }
     val batalList = remember(paketList) { paketList.filter { it.status == "Batal" && isBatalTidakDikirim(it) } }
+    val batalHariIniList = remember(batalList, settings.seenBatalResis) { batalList.filter { isBatalHariIniUnseen(it, settings.seenBatalResis) } }
     val riwayatKeluar = remember(scanList) { scanList.filter { it.jenis == "KELUAR" } }
+    val scanHariIniList = remember(riwayatKeluar) {
+        val calNow = java.util.Calendar.getInstance()
+        val y = calNow.get(java.util.Calendar.YEAR)
+        val d = calNow.get(java.util.Calendar.DAY_OF_YEAR)
+        riwayatKeluar.filter {
+            val c = java.util.Calendar.getInstance().apply { timeInMillis = it.waktu }
+            c.get(java.util.Calendar.YEAR) == y && c.get(java.util.Calendar.DAY_OF_YEAR) == d
+        }
+    }
     val queuedOutResis = remember(antreanKeluar) { antreanKeluar.map { it.resi.uppercase() }.toSet() }
     val belumList = remember(dicetakList, queuedOutResis) { dicetakList.filter { !queuedOutResis.contains(it.resi.uppercase()) } }
 
@@ -2244,23 +2297,111 @@ private fun ScanKirimScreen(
             AutoTogglePill("Auto Kirim", settings.autoPushKirim, Modifier.weight(1f)) {
                 vm.updateSettings { it.copy(autoPushKirim = !it.autoPushKirim) }
             }
-            MiniTopBtn(if (isSyncing) "..." else "↓ TARIK", Color(0xFF0284C7)) { vm.pullData(mode = "kirim") }
         }
 
         if (settings.showStatsStrip) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF0F172A))
-                .border(0.5.dp, Color(0xFF1E293B)),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            StatCell("Belum Discan", dicetakList.size.toString(), Color(0xFF38BDF8), Modifier.weight(1f))
-            StatDivider()
-            StatCell("Batal Sebelum Scan", batalList.size.toString(), Color(0xFFF87171), Modifier.weight(1f))
-            StatDivider()
-            StatCell("Update Sheet", queuedKeluarResis.size.toString(), Color(0xFFFBBF24), Modifier.weight(1f))
-        }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF0F172A))
+                    .border(0.5.dp, Color(0xFF1E293B)),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StatCell(
+                    label = "Belum Discan",
+                    value = dicetakList.size.toString(),
+                    valueColor = Color(0xFF38BDF8),
+                    modifier = Modifier.weight(1f).clickable {
+                        val next = if (expandedPanel == "DICETAK") null else "DICETAK"
+                        expandedPanel = next
+                        vm.feedback.playHudToggle(settings, next != null)
+                    }
+                )
+                StatDivider()
+                StatCell(
+                    label = "Scan Hari Ini",
+                    value = scanHariIniList.size.toString(),
+                    valueColor = Color(0xFF4ADE80),
+                    modifier = Modifier.weight(1f).clickable {
+                        val next = if (expandedPanel == "SCAN_TODAY") null else "SCAN_TODAY"
+                        expandedPanel = next
+                        vm.feedback.playHudToggle(settings, next != null)
+                    }
+                )
+                StatDivider()
+                StatCell(
+                    label = "Dibatalkan",
+                    value = batalHariIniList.size.toString(),
+                    valueColor = Color(0xFFF87171),
+                    modifier = Modifier.weight(1f).clickable {
+                        val next = if (expandedPanel == "BATAL") null else "BATAL"
+                        expandedPanel = next
+                        vm.feedback.playHudToggle(settings, next != null)
+                    }
+                )
+            }
+            AnimatedVisibility(
+                visible = expandedPanel != null,
+                enter = expandVertically(),
+                exit = shrinkVertically()
+            ) {
+                val panelKey = expandedPanel
+                val accentCol = when (panelKey) {
+                    "DICETAK" -> Color(0xFF38BDF8)
+                    "SCAN_TODAY" -> Color(0xFF4ADE80)
+                    else -> Color(0xFFF87171)
+                }
+                MechaBevelPanel(
+                    accent = accentCol,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        val (pTitle, pCount, sheetKey) = when (panelKey) {
+                            "DICETAK" -> Triple("BELUM DISCAN", dicetakList.size, "DICETAK")
+                            "SCAN_TODAY" -> Triple("SCAN HARI INI", scanHariIniList.size, "RIWAYAT")
+                            else -> Triple("DIBATALKAN HARI INI", batalHariIniList.size, "BATAL")
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("$pTitle ($pCount)", color = accentCol, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "LIHAT SEMUA",
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable {
+                                        expandedPanel = null
+                                        showSheet = sheetKey
+                                    }
+                                )
+                                Text(
+                                    "TUTUP",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.clickable {
+                                        expandedPanel = null
+                                        vm.feedback.playHudToggle(settings, false)
+                                    }
+                                )
+                            }
+                        }
+                        when (panelKey) {
+                            "DICETAK" -> dicetakList.take(3).forEach { p ->
+                                Text("${p.resi} · ${p.kurir} · ${p.sku.ifBlank { "-" }}", color = Color(0xFFE2E8F0), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Monospace)
+                            }
+                            "SCAN_TODAY" -> scanHariIniList.take(3).forEach { s ->
+                                Text("${s.resi} · ${formatTime(s.waktu)} · ${s.kurir}", color = Color(0xFFE2E8F0), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Monospace)
+                            }
+                            else -> batalHariIniList.take(3).forEach { p ->
+                                Text("${p.resi} · ${p.kurir} · ${p.sku.ifBlank { "-" }}", color = Color(0xFFFCA5A5), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Monospace)
+                            }
+                        }
+                        if (pCount == 0) {
+                            Text("Kosong.", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
         }
 
         // Sleek floating status bar
@@ -2349,8 +2490,6 @@ private fun ScanKirimScreen(
         ) {
             ScannerPillBtn("TARIK\nDATA", Color(0xFF1D4ED8), null, Modifier.weight(1f)) { vm.pullData(mode = "kirim") }
             ScannerPillBtn("UPDATE\nSHEET", Color(0xFF334155), antreanKeluar.size, Modifier.weight(1f)) { showSheet = "ANTREAN" }
-            ScannerPillBtn("BELUM\nDISCAN", Color(0xFFB45309), dicetakList.size, Modifier.weight(1f)) { showSheet = "DICETAK" }
-            ScannerPillBtn("BATAL\n(-)", Color(0xFF991B1B), batalList.size, Modifier.weight(1f)) { showSheet = "BATAL" }
             ScannerPillBtn("RIWAYAT", Color(0xFF065F46), riwayatKeluar.size, Modifier.weight(1f)) { showSheet = "RIWAYAT" }
             ScannerPillBtn("MANUAL", Color(0xFF6D28D9), null, Modifier.weight(1f)) { showSheet = "MANUAL" }
         }
@@ -2360,7 +2499,7 @@ private fun ScanKirimScreen(
         "ANTREAN" -> ScanListDialog("UPDATE SHEET (${antreanKeluar.size})", antreanKeluar, { vm.deleteScan(it) }) { showSheet = null }
         "RIWAYAT" -> ScanListDialog("RIWAYAT EKSPEDISI (${riwayatKeluar.size})", riwayatKeluar, { vm.deleteScan(it) }) { showSheet = null }
         "DICETAK" -> SimplePaketDialog("BELUM DISCAN (${dicetakList.size})", dicetakList, returnedResis) { showSheet = null }
-        "BATAL" -> SimplePaketDialog("BATAL (-) (${batalList.size})", batalList, returnedResis) { showSheet = null }
+        "BATAL" -> SimplePaketDialog("DIBATALKAN (${batalHariIniList.size})", batalList, returnedResis, isBatalFilter = true, seenBatalResis = settings.seenBatalResis) { showSheet = null }
         "MANUAL" -> ManualInputDialog(
             title = "Input Diserahkan ke Ekspedisi",
             value = manualInput,
@@ -2393,6 +2532,7 @@ private fun ScanReturScreen(
     var torchOn by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf<String?>(null) }
     var manualInput by remember { mutableStateOf("") }
+    var expandedPanel by remember { mutableStateOf<String?>(null) } // "RETUR" | "GAGAL" | "BATAL" | null
 
     val returnedResis = remember(scanList) { scanList.filter { it.jenis == "RETUR" }.map { it.resi.uppercase() }.toSet() }
     val batalList = remember(paketList, returnedResis) { paketList.filter { isActiveBatal(it, returnedResis) } }
@@ -2440,23 +2580,76 @@ private fun ScanReturScreen(
             AutoTogglePill("Auto Kirim", settings.autoPushRetur, Modifier.weight(1f)) {
                 vm.updateSettings { it.copy(autoPushRetur = !it.autoPushRetur) }
             }
-            MiniTopBtn(if (isSyncing) "..." else "↓ TARIK", Color(0xFF0284C7)) { vm.pullData(mode = "retur") }
+            if (!settings.autoPullRetur) {
+                MiniTopBtn(if (isSyncing) "..." else "↓ TARIK", Color(0xFF0284C7)) { vm.pullData(mode = "retur") }
+            }
         }
 
         if (settings.showStatsStrip) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF0F172A))
-                .border(0.5.dp, Color(0xFF1E293B)),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            StatCell("Retur", returList.size.toString(), Color(0xFFFB923C), Modifier.weight(1f))
-            StatDivider()
-            StatCell("Gagal/RTS", gagalList.size.toString(), Color(0xFFFBBF24), Modifier.weight(1f))
-            StatDivider()
-            StatCell("Batal", batalList.size.toString(), Color(0xFFF87171), Modifier.weight(1f))
-        }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF0F172A))
+                    .border(0.5.dp, Color(0xFF1E293B)),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StatCell("Retur", returList.size.toString(), Color(0xFFFB923C), Modifier.weight(1f).clickable {
+                    val next = if (expandedPanel == "RETUR") null else "RETUR"
+                    expandedPanel = next
+                    vm.feedback.playHudToggle(settings, next != null)
+                })
+                StatDivider()
+                StatCell("Gagal/RTS", gagalList.size.toString(), Color(0xFFFBBF24), Modifier.weight(1f).clickable {
+                    val next = if (expandedPanel == "GAGAL") null else "GAGAL"
+                    expandedPanel = next
+                    vm.feedback.playHudToggle(settings, next != null)
+                })
+                StatDivider()
+                StatCell("Batal", batalList.size.toString(), Color(0xFFF87171), Modifier.weight(1f).clickable {
+                    val next = if (expandedPanel == "BATAL") null else "BATAL"
+                    expandedPanel = next
+                    vm.feedback.playHudToggle(settings, next != null)
+                })
+            }
+            AnimatedVisibility(
+                visible = expandedPanel != null,
+                enter = expandVertically(),
+                exit = shrinkVertically()
+            ) {
+                val panelKey = expandedPanel
+                val (pTitle, pList, accentCol) = when (panelKey) {
+                    "RETUR" -> Triple("RETUR PEMBELI", returList, Color(0xFFFB923C))
+                    "GAGAL" -> Triple("GAGAL / RTS", gagalList, Color(0xFFFBBF24))
+                    else -> Triple("BATAL SUDAH DISCAN", batalList, Color(0xFFF87171))
+                }
+                MechaBevelPanel(
+                    accent = accentCol,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("$pTitle (${pList.size})", color = accentCol, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("LIHAT SEMUA", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                                    expandedPanel = null
+                                    showSheet = panelKey
+                                })
+                                Text("TUTUP", color = Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.clickable {
+                                    expandedPanel = null
+                                    vm.feedback.playHudToggle(settings, false)
+                                })
+                            }
+                        }
+                        if (pList.isEmpty()) {
+                            Text("Kosong.", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                        } else {
+                            pList.take(3).forEach { p ->
+                                Text("${p.resi} · ${p.kurir} · ${p.sku.ifBlank { "-" }}", color = Color(0xFFE2E8F0), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Monospace)
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         Surface(
@@ -2527,31 +2720,20 @@ private fun ScanReturScreen(
             }
         }
 
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color(0xFF000000))
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+                .padding(horizontal = 6.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ScannerPillBtn("BATAL", Color(0xFF991B1B), batalList.size, Modifier.weight(1f)) { showSheet = "BATAL" }
-                ScannerPillBtn("GAGAL / RTS", Color(0xFFB45309), gagalList.size, Modifier.weight(1f)) { showSheet = "GAGAL" }
-                ScannerPillBtn("RETUR", Color(0xFFC2410C), returList.size, Modifier.weight(1f)) { showSheet = "RETUR" }
+            if (!settings.autoPullRetur) {
+                ScannerPillBtn("TARIK\nDATA", Color(0xFF1D4ED8), null, Modifier.weight(1f)) { vm.pullData(mode = "retur") }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ScannerPillBtn("UPDATE SHEET", Color(0xFF334155), antreanRetur.size, Modifier.weight(1f)) { showSheet = "ANTREAN" }
-                ScannerPillBtn("RIWAYAT", Color(0xFF065F46), riwayatRetur.size, Modifier.weight(1f)) { showSheet = "RIWAYAT" }
-                ScannerPillBtn("MANUAL", Color(0xFF6D28D9), null, Modifier.weight(1f)) { showSheet = "MANUAL" }
-            }
+            ScannerPillBtn("UPDATE\nSHEET", Color(0xFF334155), antreanRetur.size, Modifier.weight(1f)) { showSheet = "ANTREAN" }
+            ScannerPillBtn("RIWAYAT", Color(0xFF065F46), riwayatRetur.size, Modifier.weight(1f)) { showSheet = "RIWAYAT" }
+            ScannerPillBtn("MANUAL", Color(0xFF6D28D9), null, Modifier.weight(1f)) { showSheet = "MANUAL" }
         }
     }
 
@@ -2594,6 +2776,7 @@ private fun SosScreen(
     var camOn by remember { mutableStateOf(true) }
     var torchOn by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf<String?>(null) }
+    var expandedPanel by remember { mutableStateOf<String?>(null) } // "DICETAK" | "SOS" | "ANTREAN" | null
 
     val returnedResis = remember(scanList) { scanList.filter { it.jenis == "RETUR" }.map { it.resi.uppercase() }.toSet() }
     val antreanKeluar = remember(scanList) { scanList.filter { it.jenis == "KELUAR" && !it.synced } }
@@ -2615,23 +2798,75 @@ private fun SosScreen(
             MiniTopBtn(if (camOn) "CAM ON" else "CAM OFF", if (camOn) Color(0xFF16A34A) else Color(0xFFDC2626)) { camOn = !camOn }
             MiniTopBtn("FLASH", if (torchOn) Color(0xFFD97706) else Color(0xFF1E293B)) { torchOn = !torchOn }
             MiniTopBtn("TARIK", Color(0xFF0284C7)) { vm.pullData(mode = "kirim") }
-            MiniTopBtn(if (isSyncing) "..." else "KIRIM", Color(0xFF16A34A)) { vm.requestPushPending("KELUAR") }
+            MiniTopBtn(if (isSyncing) "..." else "PUSH", Color(0xFF16A34A)) { vm.requestPushPending("KELUAR") }
         }
 
         if (settings.showStatsStrip) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF1E1B1B))
-                .border(0.5.dp, Color(0xFF7F1D1D)),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            StatCell("Belum Discan", dicetakCount.toString(), Color(0xFF38BDF8), Modifier.weight(1f))
-            StatDivider()
-            StatCell("SOS", sosList.size.toString(), Color(0xFFFCA5A5), Modifier.weight(1f))
-            StatDivider()
-            StatCell("Update Sheet", queuedKeluarResis.size.toString(), Color(0xFF4ADE80), Modifier.weight(1f))
-        }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF1E1B1B))
+                    .border(0.5.dp, Color(0xFF7F1D1D)),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StatCell("Belum Discan", dicetakCount.toString(), Color(0xFF38BDF8), Modifier.weight(1f).clickable {
+                    val next = if (expandedPanel == "DICETAK") null else "DICETAK"
+                    expandedPanel = next
+                    vm.feedback.playHudToggle(settings, next != null)
+                })
+                StatDivider()
+                StatCell("SOS", sosList.size.toString(), Color(0xFFFCA5A5), Modifier.weight(1f).clickable {
+                    val next = if (expandedPanel == "SOS") null else "SOS"
+                    expandedPanel = next
+                    vm.feedback.playHudToggle(settings, next != null)
+                })
+                StatDivider()
+                StatCell("Update Sheet", queuedKeluarResis.size.toString(), Color(0xFF4ADE80), Modifier.weight(1f).clickable {
+                    val next = if (expandedPanel == "ANTREAN") null else "ANTREAN"
+                    expandedPanel = next
+                    vm.feedback.playHudToggle(settings, next != null)
+                })
+            }
+            AnimatedVisibility(
+                visible = expandedPanel != null,
+                enter = expandVertically(),
+                exit = shrinkVertically()
+            ) {
+                val panelKey = expandedPanel
+                val accentCol = when (panelKey) {
+                    "DICETAK" -> Color(0xFF38BDF8)
+                    "SOS" -> Color(0xFFFCA5A5)
+                    else -> Color(0xFF4ADE80)
+                }
+                MechaBevelPanel(
+                    accent = accentCol,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        val header = when (panelKey) {
+                            "DICETAK" -> "BELUM DISCAN ($dicetakCount)"
+                            "SOS" -> "SOS LOKAL (${sosList.size})"
+                            else -> "UPDATE SHEET (${antreanKeluar.size})"
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(header, color = accentCol, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+                            Text("TUTUP", color = Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.clickable {
+                                expandedPanel = null
+                                vm.feedback.playHudToggle(settings, false)
+                            })
+                        }
+                        when (panelKey) {
+                            "SOS" -> sosList.take(3).forEach { it ->
+                                Text("${it.resi} · ${it.kurir} · ${it.reason}", color = if (it.isRed) Color(0xFFFCA5A5) else Color(0xFFE2E8F0), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Monospace)
+                            }
+                            "ANTREAN" -> antreanKeluar.take(3).forEach { s ->
+                                Text("${s.resi} · ${formatTime(s.waktu)} · ${s.kurir}", color = Color(0xFFE2E8F0), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Monospace)
+                            }
+                            else -> Text("Ketuk TARIK lalu TEMBAK setelah selesai scan offline.", color = Color(0xFFCBD5E1), fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
         }
 
         Surface(
@@ -2721,7 +2956,7 @@ private fun SosScreen(
             },
             onDismiss = { showSheet = null }
         )
-        "BATAL" -> SimplePaketDialog("SOS · BATAL (-) (${activeBatal.size})", activeBatal, returnedResis) { showSheet = null }
+        "BATAL" -> SimplePaketDialog("SOS · DIBATALKAN (${activeBatal.size})", activeBatal, returnedResis, isBatalFilter = true, seenBatalResis = settings.seenBatalResis) { showSheet = null }
         "ANTREAN" -> ScanListDialog("SOS · UPDATE SHEET (${antreanKeluar.size})", antreanKeluar, { vm.deleteScan(it) }) { showSheet = null }
     }
 }
@@ -2808,6 +3043,14 @@ private fun SosListDialog(
 
 @Composable
 private fun ScanListDialog(title: String, items: List<ScanEntity>, onDelete: (Long) -> Unit, onDismiss: () -> Unit) {
+    var mpFilter by remember { mutableStateOf("ALL") }
+    var courierFilter by remember { mutableStateOf("ALL") }
+    val couriers = remember(items) { items.map { it.kurir.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
+    val filtered = remember(items, mpFilter, courierFilter) {
+        items.filter { s ->
+            matchMiniMp(s.platform, mpFilter) && (courierFilter == "ALL" || s.kurir.equals(courierFilter, ignoreCase = true))
+        }
+    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             color = Color(0xFF0F172A),
@@ -2815,30 +3058,63 @@ private fun ScanListDialog(title: String, items: List<ScanEntity>, onDelete: (Lo
             border = BorderStroke(1.dp, Color(0xFF334155)),
             modifier = Modifier.fillMaxWidth(0.94f).heightIn(max = 580.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                     TextButton(onClick = onDismiss) { Text("TUTUP", color = Color(0xFFCBD5E1)) }
                 }
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f, fill = false)) {
-                    if (items.isEmpty()) {
+                if (items.isNotEmpty()) {
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        listOf("ALL" to "All", "SP" to "SP", "TT" to "TT", "LZ" to "LZ").forEach { (k, lbl) ->
+                            val sel = mpFilter == k
+                            Surface(
+                                color = if (sel) Color(0xFF2563EB) else Color(0xFF1E293B),
+                                shape = RoundedCornerShape(99.dp),
+                                border = BorderStroke(1.dp, if (sel) Color(0xFF60A5FA) else Color(0xFF334155)),
+                                modifier = Modifier.clickable { mpFilter = k }
+                            ) {
+                                Text(lbl, color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                            }
+                        }
+                        if (couriers.isNotEmpty()) {
+                            Spacer(Modifier.width(4.dp))
+                            (listOf("ALL") + couriers).forEach { ck ->
+                                val sel = courierFilter == ck
+                                Surface(
+                                    color = if (sel) Color(0xFF065F46) else Color(0xFF1E293B),
+                                    shape = RoundedCornerShape(99.dp),
+                                    border = BorderStroke(1.dp, if (sel) Color(0xFF34D399) else Color(0xFF334155)),
+                                    modifier = Modifier.clickable { courierFilter = ck }
+                                ) {
+                                    Text(if (ck == "ALL") "Kurir" else ck, color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.weight(1f, fill = false)) {
+                    if (filtered.isEmpty()) {
                         item { Text("Kosong.", color = Color(0xFF94A3B8), fontSize = 12.sp, modifier = Modifier.padding(16.dp)) }
                     }
-                    items(items, key = { it.id }) { s ->
+                    items(filtered, key = { it.id }) { s ->
+                        val skuLine = listOf(s.sku, s.variasi).map { it.trim() }.filter { it.isNotBlank() && it != "-" }.joinToString(" · ")
                         Surface(
                             color = Color(0xFF1E293B),
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 PlatformLogo(s.platform, 18)
                                 Spacer(Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(s.resi, color = Color.White, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+                                    Text(s.resi, color = Color.White, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (skuLine.isNotBlank()) {
+                                        Text(skuLine, color = Color(0xFFCBD5E1), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
                                     Text(
                                         text = "${formatTime(s.waktu)} · ${if (s.synced) "Terkirim" else "Antrean"} · ISI ${s.qty}",
                                         color = if (s.synced) Color(0xFF86EFAC) else Color(0xFFFDE047),
-                                        fontSize = 10.sp
+                                        fontSize = 9.5.sp
                                     )
                                 }
                                 CourierPill(s.kurir)
@@ -2855,7 +3131,24 @@ private fun ScanListDialog(title: String, items: List<ScanEntity>, onDelete: (Lo
 }
 
 @Composable
-private fun SimplePaketDialog(title: String, items: List<PaketEntity>, returnedResis: Set<String>, onDismiss: () -> Unit) {
+private fun SimplePaketDialog(
+    title: String,
+    items: List<PaketEntity>,
+    returnedResis: Set<String>,
+    isBatalFilter: Boolean = false,
+    seenBatalResis: Set<String> = emptySet(),
+    onDismiss: () -> Unit
+) {
+    var dateFilter by remember { mutableStateOf(if (isBatalFilter) "HARI_INI" else "SEMUA") }
+    var mpFilter by remember { mutableStateOf("ALL") }
+    var courierFilter by remember { mutableStateOf("ALL") }
+    val couriers = remember(items) { items.map { it.kurir.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
+    val filtered = remember(items, dateFilter, mpFilter, courierFilter, isBatalFilter, seenBatalResis) {
+        items.filter { p ->
+            val okDate = if (!isBatalFilter) true else if (dateFilter == "HARI_INI") isBatalHariIniUnseen(p, seenBatalResis) else isBatalInDateFilter(p, dateFilter)
+            okDate && matchMiniMp(p.platform, mpFilter) && (courierFilter == "ALL" || p.kurir.equals(courierFilter, ignoreCase = true))
+        }
+    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             color = Color(0xFF0F172A),
@@ -2863,16 +3156,87 @@ private fun SimplePaketDialog(title: String, items: List<PaketEntity>, returnedR
             border = BorderStroke(1.dp, Color(0xFF334155)),
             modifier = Modifier.fillMaxWidth(0.94f).heightIn(max = 580.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                    Text(if (isBatalFilter) "$title · ${filtered.size}" else title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                     TextButton(onClick = onDismiss) { Text("TUTUP", color = Color(0xFFCBD5E1)) }
                 }
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f, fill = false)) {
-                    if (items.isEmpty()) {
+                if (isBatalFilter) {
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf("HARI_INI" to "Hari Ini", "KEMARIN" to "Kemarin", "7_HARI" to "7 Hari", "SEMUA" to "Semua").forEach { (k, lbl) ->
+                            val sel = dateFilter == k
+                            Surface(
+                                color = if (sel) Color(0xFFDC2626) else Color(0xFF1E293B),
+                                shape = RoundedCornerShape(99.dp),
+                                border = BorderStroke(1.dp, if (sel) Color(0xFFFCA5A5) else Color(0xFF334155)),
+                                modifier = Modifier.clickable { dateFilter = k }
+                            ) {
+                                Text(lbl, color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp))
+                            }
+                        }
+                    }
+                }
+                if (items.isNotEmpty()) {
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf("ALL" to "All", "SP" to "SP", "TT" to "TT", "LZ" to "LZ").forEach { (k, lbl) ->
+                            val sel = mpFilter == k
+                            Surface(
+                                color = if (sel) Color(0xFF2563EB) else Color(0xFF1E293B),
+                                shape = RoundedCornerShape(99.dp),
+                                border = BorderStroke(1.dp, if (sel) Color(0xFF60A5FA) else Color(0xFF334155)),
+                                modifier = Modifier.clickable { mpFilter = k }
+                            ) {
+                                Text(lbl, color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                            }
+                        }
+                        if (couriers.isNotEmpty()) {
+                            Spacer(Modifier.width(4.dp))
+                            (listOf("ALL") + couriers).forEach { ck ->
+                                val sel = courierFilter == ck
+                                Surface(
+                                    color = if (sel) Color(0xFF065F46) else Color(0xFF1E293B),
+                                    shape = RoundedCornerShape(99.dp),
+                                    border = BorderStroke(1.dp, if (sel) Color(0xFF34D399) else Color(0xFF334155)),
+                                    modifier = Modifier.clickable { courierFilter = ck }
+                                ) {
+                                    Text(if (ck == "ALL") "Kurir" else ck, color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.weight(1f, fill = false)) {
+                    if (filtered.isEmpty()) {
                         item { Text("Tidak ada paket.", color = Color(0xFF94A3B8), fontSize = 12.sp, modifier = Modifier.padding(16.dp)) }
                     }
-                    items(items, key = { it.uid }) { p -> PaketRowCard(p, returnedResis) }
+                    items(filtered, key = { it.uid }) { p ->
+                        val skuLine = listOf(p.sku, p.variasi).map { it.trim() }.filter { it.isNotBlank() && it != "-" }.joinToString(" · ")
+                        val qtyNum = p.qty.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                        Surface(
+                            color = Color(0xFF1E293B),
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, Color(0xFF334155)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                PlatformLogo(p.platform, 18)
+                                Spacer(Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(p.resi, color = Color.White, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (skuLine.isNotBlank()) {
+                                        Text(skuLine, color = Color(0xFFCBD5E1), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    Text(
+                                        text = "${p.status.ifBlank { "-" }} · ISI $qtyNum",
+                                        color = if (qtyNum > 1) Color(0xFFFBBF24) else Color(0xFF94A3B8),
+                                        fontSize = 9.5.sp,
+                                        fontWeight = if (qtyNum > 1) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                }
+                                CourierPill(p.kurir)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -2957,6 +3321,9 @@ private fun SettingScreen(
             }
             val name = getFileDisplayName(context, uri)
             when (val target = pickTarget) {
+                "GATE" -> vm.updateSettings { it.copy(gateAudioUri = uri.toString(), gateAudioName = name) }
+                "PANEL_OPEN" -> vm.updateSettings { it.copy(panelOpenAudioUri = uri.toString(), panelOpenAudioName = name) }
+                "PANEL_CLOSE" -> vm.updateSettings { it.copy(panelCloseAudioUri = uri.toString(), panelCloseAudioName = name) }
                 "OK" -> vm.updateSettings { it.copy(soundMode = "FILE", okAudioUri = uri.toString(), okAudioName = name) }
                 "DUP" -> vm.updateSettings { it.copy(soundMode = "FILE", dupAudioUri = uri.toString(), dupAudioName = name) }
                 else -> if (target != null && target.startsWith("COURIER:")) {
@@ -3027,18 +3394,6 @@ private fun SettingScreen(
                     fontSize = 17.sp,
                     modifier = Modifier.weight(1f)
                 )
-                Surface(
-                    color = if (isDark) Color(0xFF14532D) else Color(0xFFDCFCE7),
-                    shape = RoundedCornerShape(99.dp)
-                ) {
-                    Text(
-                        text = "v4.9-SE-r6",
-                        color = if (isDark) Color(0xFF86EFAC) else Color(0xFF15803D),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                    )
-                }
             }
         }
 
@@ -3054,9 +3409,9 @@ private fun SettingScreen(
                     item { SettingsSectionLabel("PERSONAL", subCol) }
                     item {
                         SettingsGroupCard(cardBg, cardBorder) {
-                            SettingsNavRow("🎨", "Tampilan", "${settings.themeMode} · ${settings.accentColor} · ${settings.fontScaleMode}", iconBg, titleCol, subCol) { subPage = "TAMPILAN" }
+                            SettingsNavRow("🎨", "Tampilan", "${settings.themeMode} · ${settings.accentColor} · Skala ${settings.uiScalePercent}%", iconBg, titleCol, subCol) { subPage = "TAMPILAN" }
                             SettingsDivider(dividerCol)
-                            SettingsNavRow("🔊", "Suara Scanner & Volume", "Vol ${settings.soundVolume}% · ${settings.courierSoundMode} · Getar ${if (settings.vibrateEnabled) settings.vibrateIntensity else "OFF"}", iconBg, titleCol, subCol) { subPage = "SUARA" }
+                            SettingsNavRow("🔊", "Suara Scanner & Volume", "Vol ${settings.soundVolume}% · Audio robot opsional", iconBg, titleCol, subCol) { subPage = "SUARA" }
                             SettingsDivider(dividerCol)
                             SettingsNavRow("🛡", "Peringatan & Validasi", "Double scan, batal, retur, isi > 1", iconBg, titleCol, subCol) { subPage = "PERINGATAN" }
                             SettingsDivider(dividerCol)
@@ -3104,7 +3459,8 @@ private fun SettingScreen(
                         SettingsGroupCard(cardBg, cardBorder) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("SRF V4 Native", color = titleCol, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
-                                Text("Versi: v4.9-SE-r6 (versionCode 69)", color = subCol, fontSize = 12.sp)
+                                val (realVerName, realVerCode) = remember { getAppVersionInfo(context) }
+                                Text("Versi: v$realVerName (versionCode $realVerCode)", color = subCol, fontSize = 12.sp)
                                 Text("Perangkat: ${settings.deviceName}", color = subCol, fontSize = 12.sp)
                                 Text("Cache lokal: ${paketList.size} resi tersimpan", color = subCol, fontSize = 12.sp)
                                 Text("Status jaringan: ${if (isOnline) "Online" else "Offline"}", color = if (isOnline) Color(0xFF16A34A) else Color(0xFFDC2626), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -3140,15 +3496,33 @@ private fun SettingScreen(
                                 }
                             }
                             SettingsDivider(dividerCol)
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Ukuran Tulisan", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf("Kecil", "Normal", "Besar").forEach { sz ->
-                                        SegmentedPill(sz, settings.fontScaleMode == sz, accent, isDark, Modifier.weight(1f)) {
-                                            vm.updateSettings { it.copy(fontScaleMode = sz) }
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Skala UI (Tampilan & Huruf)", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Surface(color = accent.copy(alpha = 0.16f), shape = RoundedCornerShape(99.dp)) {
+                                            Text("${settings.uiScalePercent}%", color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                                        }
+                                        if (settings.uiScalePercent != 100) {
+                                            Text(
+                                                "Reset 100%",
+                                                color = subCol,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.clickable { vm.updateSettings { it.copy(uiScalePercent = 100) } }
+                                            )
                                         }
                                     }
                                 }
+                                Slider(
+                                    value = settings.uiScalePercent.toFloat().coerceIn(65f, 125f),
+                                    onValueChange = { v ->
+                                        val snapped = (kotlin.math.round(v / 5f) * 5f).toInt().coerceIn(65, 125)
+                                        vm.updateSettings { it.copy(uiScalePercent = snapped) }
+                                    },
+                                    valueRange = 65f..125f,
+                                    steps = 11
+                                )
                             }
                             SettingsDivider(dividerCol)
                             Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
@@ -3188,7 +3562,7 @@ private fun SettingScreen(
                             SettingsDivider(dividerCol)
                             Column(modifier = Modifier.padding(14.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Volume Scanner", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text("Volume Utama", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     Text("${settings.soundVolume}%", color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                                 }
                                 Slider(
@@ -3197,69 +3571,48 @@ private fun SettingScreen(
                                     valueRange = 0f..100f
                                 )
                             }
-                            SettingsDivider(dividerCol)
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Mode Suara", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf("BEEP_TTS" to "Beep + TTS", "FREQ" to "Hanya Suara", "TTS" to "Hanya TTS").forEach { (m, lbl) ->
-                                        SegmentedPill(lbl, settings.courierSoundMode == m, accent, isDark, Modifier.weight(1f)) {
-                                            vm.updateSettings { it.copy(courierSoundMode = m) }
+                        }
+                    }
+                    item { SettingsSectionLabel("AUDIO ROBOT HUD (OPSIONAL)", subCol) }
+                    item {
+                        SettingsGroupCard(cardBg, cardBorder) {
+                            val slots = listOf(
+                                Triple("GATE", "Pintu Robot (Boot)", settings.gateAudioName to settings.gateAudioUri),
+                                Triple("PANEL_OPEN", "Panel Turun (Buka)", settings.panelOpenAudioName to settings.panelOpenAudioUri),
+                                Triple("PANEL_CLOSE", "Panel Naik (Tutup)", settings.panelCloseAudioName to settings.panelCloseAudioUri)
+                            )
+                            slots.forEachIndexed { idx, (key, label, pair) ->
+                                val (fileName, uri) = pair
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(label, color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(fileName.ifBlank { "Default sintetis" }, color = subCol, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedButton(onClick = { pickTarget = key; audioPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.weight(1f)) {
+                                            Text("Pilih MP3", fontSize = 11.sp)
+                                        }
+                                        OutlinedButton(onClick = {
+                                            when (key) {
+                                                "GATE" -> vm.feedback.playGateIntro(settings)
+                                                "PANEL_OPEN" -> vm.feedback.playHudToggle(settings, true)
+                                                else -> vm.feedback.playHudToggle(settings, false)
+                                            }
+                                        }) {
+                                            Text("Tes", fontSize = 11.sp)
+                                        }
+                                        if (uri.isNotBlank()) {
+                                            TextButton(onClick = {
+                                                when (key) {
+                                                    "GATE" -> vm.updateSettings { it.copy(gateAudioUri = "", gateAudioName = "") }
+                                                    "PANEL_OPEN" -> vm.updateSettings { it.copy(panelOpenAudioUri = "", panelOpenAudioName = "") }
+                                                    else -> vm.updateSettings { it.copy(panelCloseAudioUri = "", panelCloseAudioName = "") }
+                                                }
+                                            }) {
+                                                Text("Reset", color = Color(0xFFEF4444), fontSize = 11.sp)
+                                            }
                                         }
                                     }
                                 }
-                            }
-                        }
-                    }
-                    item { SettingsSectionLabel("SUARA PER KEJADIAN", subCol) }
-                    item {
-                        SettingsGroupCard(cardBg, cardBorder) {
-                            SoundTestRow("Scan Berhasil", "Beep + sebut kurir", titleCol, subCol) { vm.feedback.playOk(settings, "J&T") }
-                            SettingsDivider(dividerCol)
-                            SoundTestRow("Scan Gagal", "Nada rendah peringatan", titleCol, subCol) { vm.feedback.playDuplicate(settings) }
-                            SettingsDivider(dividerCol)
-                            SoundTestRow("Double Scan", "Buzz + resi sudah discan", titleCol, subCol) { vm.feedback.playDoubleScanWarning(settings) }
-                            SettingsDivider(dividerCol)
-                            SoundTestRow("Resi Tidak Dikenal", "Tone rendah + resi tidak dikenal", titleCol, subCol) { vm.feedback.playUnknownResi(settings) }
-                        }
-                    }
-                    item { SettingsSectionLabel("GETARAN", subCol) }
-                    item {
-                        SettingsGroupCard(cardBg, cardBorder) {
-                            Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-                                SwitchRow("Getaran Scanner", settings.vibrateEnabled) { v -> vm.updateSettings { it.copy(vibrateEnabled = v) } }
-                            }
-                            SettingsDivider(dividerCol)
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Intensitas Getaran", color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf("Rendah", "Sedang", "Tinggi").forEach { lvl ->
-                                        SegmentedPill(lvl, settings.vibrateIntensity == lvl, accent, isDark, Modifier.weight(1f)) {
-                                            vm.updateSettings { it.copy(vibrateIntensity = lvl) }
-                                            vm.feedback.vibrate(true, lvl)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    item { SettingsSectionLabel("FILE AUDIO LOKAL (OPSIONAL)", subCol) }
-                    item {
-                        SettingsGroupCard(cardBg, cardBorder) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(selected = settings.soundMode == "FREQ", onClick = { vm.updateSettings { it.copy(soundMode = "FREQ") } }, label = { Text("Beep Sintetis") })
-                                    FilterChip(selected = settings.soundMode == "FILE", onClick = { vm.updateSettings { it.copy(soundMode = "FILE") } }, label = { Text("File Audio") })
-                                }
-                                if (settings.soundMode == "FILE") {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedButton(onClick = { pickTarget = "OK"; audioPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.weight(1f)) {
-                                            Text(settings.okAudioName.ifBlank { "Pilih OK" }, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        }
-                                        OutlinedButton(onClick = { pickTarget = "DUP"; audioPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.weight(1f)) {
-                                            Text(settings.dupAudioName.ifBlank { "Pilih Gagal" }, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        }
-                                    }
-                                }
+                                if (idx < slots.lastIndex) SettingsDivider(dividerCol)
                             }
                         }
                     }

@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -120,6 +121,7 @@ fun MechaBevelPanel(
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val isDark = MaterialTheme.colorScheme.surface != Color(0xFFFFFFFF)
     val cutPx = with(LocalDensity.current) { cut.toPx() }
     val shape = chamferedShape(cut)
     val clickMod = if (onClick != null) modifier.clickable { onClick() } else modifier
@@ -143,10 +145,14 @@ fun MechaBevelPanel(
             drawPath(
                 path = path,
                 brush = Brush.linearGradient(
-                    colors = listOf(
+                    colors = if (isDark) listOf(
                         MechaPalette.CardTop,
                         MechaPalette.Card,
                         MechaPalette.CardBottom
+                    ) else listOf(
+                        Color(0xFFFFFFFF),
+                        Color(0xFFF8FAFC),
+                        Color(0xFFF1F5F9)
                     ),
                     start = Offset(0f, 0f),
                     end = Offset(w, h)
@@ -581,7 +587,7 @@ fun MechaScanCompanion(
 }
 
 @Composable
-fun MechaGateIntroOverlay(onFinished: () -> Unit) {
+fun MechaGateIntroOverlay(onBootSound: () -> Unit = {}, onFinished: () -> Unit) {
     val openProgress = remember { Animatable(0f) }
     val pulseGlow = remember { Animatable(0f) }
     val fadeOut = remember { Animatable(1f) }
@@ -598,6 +604,7 @@ fun MechaGateIntroOverlay(onFinished: () -> Unit) {
     )
 
     LaunchedEffect(Unit) {
+        onBootSound()
         pulseGlow.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
         delay(550)
         openProgress.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
@@ -754,18 +761,18 @@ fun MechaGateIntroOverlay(onFinished: () -> Unit) {
 
 @Composable
 fun MechaBackdrop(modifier: Modifier = Modifier) {
+    val isDark = MaterialTheme.colorScheme.surface != Color(0xFFFFFFFF)
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
-        // Subtle dark metallic radial gradient
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFF061322), Color(0xFF040B14), Color(0xFF030810))
+                colors = if (isDark) listOf(Color(0xFF061322), Color(0xFF040B14), Color(0xFF030810))
+                else listOf(Color(0xFFF8FAFC), Color(0xFFF1F5F9), Color(0xFFE2E8F0))
             )
         )
-        // Subtle tech grid
         val step = 52f
-        val gridCol = MechaPalette.Cyan.copy(alpha = 0.045f)
+        val gridCol = if (isDark) MechaPalette.Cyan.copy(alpha = 0.045f) else Color(0xFF0F172A).copy(alpha = 0.04f)
         var x = 0f
         while (x < w) {
             drawLine(gridCol, Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
