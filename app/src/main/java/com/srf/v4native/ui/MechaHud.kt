@@ -118,10 +118,11 @@ fun MechaBevelPanel(
     accentColor: Color,
     cut: Dp = 10.dp,
     modifier: Modifier = Modifier,
+    forceDark: Boolean = false,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val isDark = MaterialTheme.colorScheme.surface != Color(0xFFFFFFFF)
+    val isDark = forceDark || MaterialTheme.colorScheme.surface != Color(0xFFFFFFFF)
     val cutPx = with(LocalDensity.current) { cut.toPx() }
     val shape = chamferedShape(cut)
     val clickMod = if (onClick != null) modifier.clickable { onClick() } else modifier
