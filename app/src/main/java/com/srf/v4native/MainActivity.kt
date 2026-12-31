@@ -1551,14 +1551,14 @@ private fun PaketScreen(paketList: List<PaketEntity>, scanList: List<ScanEntity>
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                color = if (selectedStatus != "SEMUA") Color(0xFF172554) else sheetBg,
+                color = if (selectedStatus != "SEMUA") (if (isDark) Color(0xFF172554) else Color(0xFFDBEAFE)) else sheetBg,
                 border = BorderStroke(1.dp, if (selectedStatus != "SEMUA") Color(0xFF3B82F6) else dividerCol),
                 shape = RoundedCornerShape(99.dp),
                 modifier = Modifier.weight(1f, fill = false).clickable { openSheet = "STATUS" }
             ) {
                 Text(
                     text = "$activeStatusLabel (${inStatus.size}) ▾",
-                    color = if (selectedStatus != "SEMUA") Color(0xFFBFDBFE) else textMain,
+                    color = if (selectedStatus != "SEMUA") (if (isDark) Color(0xFFBFDBFE) else Color(0xFF1D4ED8)) else textMain,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -1567,14 +1567,14 @@ private fun PaketScreen(paketList: List<PaketEntity>, scanList: List<ScanEntity>
                 )
             }
             Surface(
-                color = if (selectedStore != "SEMUA") Color(0xFF134E4A) else sheetBg,
+                color = if (selectedStore != "SEMUA") (if (isDark) Color(0xFF134E4A) else Color(0xFFCCFBF1)) else sheetBg,
                 border = BorderStroke(1.dp, if (selectedStore != "SEMUA") Color(0xFF14B8A6) else dividerCol),
                 shape = RoundedCornerShape(99.dp),
                 modifier = Modifier.weight(1f, fill = false).clickable { openSheet = "STORE" }
             ) {
                 Text(
                     text = "$activeStoreLabel ▾",
-                    color = if (selectedStore != "SEMUA") Color(0xFF99F6E4) else textMain,
+                    color = if (selectedStore != "SEMUA") (if (isDark) Color(0xFF99F6E4) else Color(0xFF0F766E)) else textMain,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -1614,13 +1614,13 @@ private fun PaketScreen(paketList: List<PaketEntity>, scanList: List<ScanEntity>
             }
             grouped.forEach { (store, list) ->
                 item {
-                    Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Surface(color = if (isDark) Color(0xFF1E293B) else Color(0xFFE2E8F0), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(store.uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Text("${list.size} paket", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                            Text(store.uppercase(), color = textMain, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("${list.size} paket", color = textSub, fontSize = 11.sp)
                         }
                     }
                 }
@@ -1762,10 +1762,15 @@ private fun PaketScreen(paketList: List<PaketEntity>, scanList: List<ScanEntity>
 
 @Composable
 private fun PaketRowCard(p: PaketEntity, returnedResis: Set<String>) {
+    val isDark = MaterialTheme.colorScheme.surface != Color(0xFFFFFFFF)
+    val cardBg = if (isDark) Color(0xFF0F172A) else Color.White
+    val cardBorder = if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)
+    val textMain = if (isDark) Color.White else Color(0xFF0F172A)
+    val textSub = if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155)
     val qtyNum = p.qty.toIntOrNull()?.coerceAtLeast(1) ?: 1
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
-        border = BorderStroke(1.dp, Color(0xFF334155)),
+        colors = CardDefaults.cardColors(containerColor = cardBg),
+        border = BorderStroke(1.dp, cardBorder),
         shape = RoundedCornerShape(10.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1775,7 +1780,7 @@ private fun PaketRowCard(p: PaketEntity, returnedResis: Set<String>) {
                 Spacer(Modifier.width(7.dp))
                 Text(
                     text = p.resi,
-                    color = Color.White,
+                    color = textMain,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 13.sp,
@@ -1804,14 +1809,14 @@ private fun PaketRowCard(p: PaketEntity, returnedResis: Set<String>) {
                         )
                     }
                 } else if (p.status.isNotBlank()) {
-                    Surface(color = Color(0xFF334155), shape = RoundedCornerShape(4.dp)) {
+                    Surface(color = if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0), shape = RoundedCornerShape(4.dp)) {
                         val statusBadgeTxt = when (p.status) {
                             "Dicetak" -> "Belum Discan"
                             "Keluar" -> "Diserahkan ke Ekspedisi"
                             "Gagal Kirim" -> "Gagal / RTS"
                             else -> p.status
                         }
-                        Text(statusBadgeTxt, color = Color(0xFFE2E8F0), fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+                        Text(statusBadgeTxt, color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B), fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
                     }
                 }
                 if (qtyNum > 1) {
@@ -1821,7 +1826,7 @@ private fun PaketRowCard(p: PaketEntity, returnedResis: Set<String>) {
                 }
                 Text(
                     text = listOf(p.sku, p.variasi).map { it.trim() }.filter { it.isNotBlank() && it != "-" }.joinToString(" · ").ifBlank { "-" },
-                    color = Color(0xFFCBD5E1),
+                    color = textSub,
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1832,14 +1837,14 @@ private fun PaketRowCard(p: PaketEntity, returnedResis: Set<String>) {
             if (alasanClean.isNotBlank() && alasanClean != "-") {
                 Spacer(Modifier.height(4.dp))
                 Surface(
-                    color = Color(0xFF2B1C06),
+                    color = if (isDark) Color(0xFF2B1C06) else Color(0xFFFEF3C7),
                     shape = RoundedCornerShape(6.dp),
                     border = BorderStroke(0.5.dp, Color(0x88F59E0B)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = "Ket: $alasanClean",
-                        color = Color(0xFFFDE68A),
+                        color = if (isDark) Color(0xFFFDE68A) else Color(0xFF92400E),
                         fontSize = 10.sp,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                     )
@@ -1863,8 +1868,8 @@ private fun PaketRowCard(p: PaketEntity, returnedResis: Set<String>) {
             ) {
                 if (p.orderId.isNotBlank()) {
                     Surface(
-                        color = Color(0xFF1E293B),
-                        border = BorderStroke(0.5.dp, Color(0xFF475569)),
+                        color = if (isDark) Color(0xFF1E293B) else Color(0xFFF1F5F9),
+                        border = BorderStroke(0.5.dp, if (isDark) Color(0xFF475569) else Color(0xFFCBD5E1)),
                         shape = RoundedCornerShape(6.dp),
                         modifier = Modifier.clickable {
                             copyToClipboard(ctx, "ID Pesanan", p.orderId)
@@ -1873,7 +1878,7 @@ private fun PaketRowCard(p: PaketEntity, returnedResis: Set<String>) {
                     ) {
                         Text(
                             text = "Copy ID",
-                            color = Color(0xFFE2E8F0),
+                            color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF334155),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -1882,8 +1887,8 @@ private fun PaketRowCard(p: PaketEntity, returnedResis: Set<String>) {
                 }
                 if (p.resi.isNotBlank()) {
                     Surface(
-                        color = Color(0xFF1E293B),
-                        border = BorderStroke(0.5.dp, Color(0xFF475569)),
+                        color = if (isDark) Color(0xFF1E293B) else Color(0xFFEFF6FF),
+                        border = BorderStroke(0.5.dp, if (isDark) Color(0xFF475569) else Color(0xFF93C5FD)),
                         shape = RoundedCornerShape(6.dp),
                         modifier = Modifier.clickable {
                             copyToClipboard(ctx, "Resi", p.resi)
@@ -1892,7 +1897,7 @@ private fun PaketRowCard(p: PaketEntity, returnedResis: Set<String>) {
                     ) {
                         Text(
                             text = "Copy Resi",
-                            color = Color(0xFF93C5FD),
+                            color = if (isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -1901,7 +1906,7 @@ private fun PaketRowCard(p: PaketEntity, returnedResis: Set<String>) {
                 }
                 if (copySkuText.isNotBlank()) {
                     Surface(
-                        color = Color(0xFF134E4A),
+                        color = if (isDark) Color(0xFF134E4A) else Color(0xFFCCFBF1),
                         border = BorderStroke(0.5.dp, Color(0xFF14B8A6)),
                         shape = RoundedCornerShape(6.dp),
                         modifier = Modifier.clickable {
@@ -1911,7 +1916,7 @@ private fun PaketRowCard(p: PaketEntity, returnedResis: Set<String>) {
                     ) {
                         Text(
                             text = "Copy SKU",
-                            color = Color(0xFF99F6E4),
+                            color = if (isDark) Color(0xFF99F6E4) else Color(0xFF0F766E),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -2156,7 +2161,8 @@ private fun StatCell(label: String, value: String, valueColor: Color, modifier: 
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        val isDark = MaterialTheme.colorScheme.surface != Color(0xFFFFFFFF)
+        Text(label, color = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         Spacer(Modifier.width(5.dp))
         Text(value, color = valueColor, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
     }
@@ -2168,7 +2174,7 @@ private fun StatDivider() {
         modifier = Modifier
             .width(1.dp)
             .height(16.dp)
-            .background(Color(0xFF1E293B))
+            .background(if (MaterialTheme.colorScheme.surface != Color(0xFFFFFFFF)) Color(0xFF1E293B) else Color(0xFFE2E8F0))
     )
 }
 
@@ -3066,33 +3072,13 @@ private fun ScanListDialog(title: String, items: List<ScanEntity>, onDelete: (Lo
                     TextButton(onClick = onDismiss) { Text("TUTUP", color = Color(0xFFCBD5E1)) }
                 }
                 if (items.isNotEmpty()) {
-                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        listOf("ALL" to "All", "SP" to "SP", "TT" to "TT", "LZ" to "LZ").forEach { (k, lbl) ->
-                            val sel = mpFilter == k
-                            Surface(
-                                color = if (sel) Color(0xFF2563EB) else Color(0xFF1E293B),
-                                shape = RoundedCornerShape(99.dp),
-                                border = BorderStroke(1.dp, if (sel) Color(0xFF60A5FA) else Color(0xFF334155)),
-                                modifier = Modifier.clickable { mpFilter = k }
-                            ) {
-                                Text(lbl, color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                            }
-                        }
-                        if (couriers.isNotEmpty()) {
-                            Spacer(Modifier.width(4.dp))
-                            (listOf("ALL") + couriers).forEach { ck ->
-                                val sel = courierFilter == ck
-                                Surface(
-                                    color = if (sel) Color(0xFF065F46) else Color(0xFF1E293B),
-                                    shape = RoundedCornerShape(99.dp),
-                                    border = BorderStroke(1.dp, if (sel) Color(0xFF34D399) else Color(0xFF334155)),
-                                    modifier = Modifier.clickable { courierFilter = ck }
-                                ) {
-                                    Text(if (ck == "ALL") "Kurir" else ck, color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                                }
-                            }
-                        }
-                    }
+                    MiniMpCourierFilters(
+                        mpFilter = mpFilter,
+                        onMpChange = { mpFilter = it },
+                        couriers = couriers,
+                        courierFilter = courierFilter,
+                        onCourierChange = { courierFilter = it }
+                    )
                 }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.weight(1f, fill = false)) {
                     if (filtered.isEmpty()) {
@@ -3125,6 +3111,71 @@ private fun ScanListDialog(title: String, items: List<ScanEntity>, onDelete: (Lo
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniMpCourierFilters(
+    mpFilter: String,
+    onMpChange: (String) -> Unit,
+    couriers: List<String>,
+    courierFilter: String,
+    onCourierChange: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val selAll = mpFilter == "ALL"
+            Surface(
+                color = if (selAll) Color(0xFF2563EB) else Color(0xFF1E293B),
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, if (selAll) Color(0xFF60A5FA) else Color(0xFF334155)),
+                modifier = Modifier.clickable { onMpChange("ALL") }
+            ) {
+                Text("Semua", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+            }
+            listOf("SP" to "Shopee", "TT" to "TikTok", "LZ" to "Lazada").forEach { (k, platName) ->
+                val sel = mpFilter == k
+                Surface(
+                    color = if (sel) Color(0xFF1D4ED8) else Color(0xFF1E293B),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(if (sel) 1.5.dp else 1.dp, if (sel) Color(0xFF60A5FA) else Color(0xFF334155)),
+                    modifier = Modifier.clickable { onMpChange(if (sel) "ALL" else k) }
+                ) {
+                    Box(modifier = Modifier.padding(4.dp)) {
+                        PlatformLogo(platName, sizeDp = 18)
+                    }
+                }
+            }
+        }
+        if (couriers.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                (listOf("ALL") + couriers).forEach { ck ->
+                    val sel = courierFilter == ck
+                    Surface(
+                        color = if (sel) Color(0xFF065F46) else Color(0xFF1E293B),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, if (sel) Color(0xFF34D399) else Color(0xFF334155)),
+                        modifier = Modifier.clickable { onCourierChange(ck) }
+                    ) {
+                        Text(
+                            text = if (ck == "ALL") "Semua Ekspedisi" else ck,
+                            color = Color.White,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
                     }
                 }
             }
@@ -3179,33 +3230,13 @@ private fun SimplePaketDialog(
                     }
                 }
                 if (items.isNotEmpty()) {
-                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        listOf("ALL" to "All", "SP" to "SP", "TT" to "TT", "LZ" to "LZ").forEach { (k, lbl) ->
-                            val sel = mpFilter == k
-                            Surface(
-                                color = if (sel) Color(0xFF2563EB) else Color(0xFF1E293B),
-                                shape = RoundedCornerShape(99.dp),
-                                border = BorderStroke(1.dp, if (sel) Color(0xFF60A5FA) else Color(0xFF334155)),
-                                modifier = Modifier.clickable { mpFilter = k }
-                            ) {
-                                Text(lbl, color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                            }
-                        }
-                        if (couriers.isNotEmpty()) {
-                            Spacer(Modifier.width(4.dp))
-                            (listOf("ALL") + couriers).forEach { ck ->
-                                val sel = courierFilter == ck
-                                Surface(
-                                    color = if (sel) Color(0xFF065F46) else Color(0xFF1E293B),
-                                    shape = RoundedCornerShape(99.dp),
-                                    border = BorderStroke(1.dp, if (sel) Color(0xFF34D399) else Color(0xFF334155)),
-                                    modifier = Modifier.clickable { courierFilter = ck }
-                                ) {
-                                    Text(if (ck == "ALL") "Kurir" else ck, color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                                }
-                            }
-                        }
-                    }
+                    MiniMpCourierFilters(
+                        mpFilter = mpFilter,
+                        onMpChange = { mpFilter = it },
+                        couriers = couriers,
+                        courierFilter = courierFilter,
+                        onCourierChange = { courierFilter = it }
+                    )
                 }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.weight(1f, fill = false)) {
                     if (filtered.isEmpty()) {
@@ -3537,13 +3568,18 @@ private fun SettingScreen(
                     item {
                         SettingsSectionLabel("PRATINJAU STRIP SCANNER", subCol)
                         if (settings.showStatsStrip) {
-                            Surface(color = Color(0xFF0F172A), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                            Surface(
+                                color = cardBg,
+                                border = BorderStroke(1.dp, cardBorder),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                                 Row(modifier = Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    StatCell("Belum Discan", "34", Color(0xFF38BDF8), Modifier.weight(1f))
+                                    StatCell("Belum Discan", "34", if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7), Modifier.weight(1f))
                                     StatDivider()
-                                    StatCell("Batal", "4", Color(0xFFF87171), Modifier.weight(1f))
+                                    StatCell("Batal", "4", if (isDark) Color(0xFFF87171) else Color(0xFFDC2626), Modifier.weight(1f))
                                     StatDivider()
-                                    StatCell("Belum", "22", Color(0xFFFBBF24), Modifier.weight(1f))
+                                    StatCell("Belum", "22", if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706), Modifier.weight(1f))
                                 }
                             }
                         } else {
@@ -3578,32 +3614,59 @@ private fun SettingScreen(
                     item { SettingsSectionLabel("AUDIO ROBOT HUD (OPSIONAL)", subCol) }
                     item {
                         SettingsGroupCard(cardBg, cardBorder) {
+                            data class HudSlot(val key: String, val label: String, val enabled: Boolean, val fileName: String, val uri: String)
                             val slots = listOf(
-                                Triple("GATE", "Pintu Robot (Boot)", settings.gateAudioName to settings.gateAudioUri),
-                                Triple("PANEL_OPEN", "Panel Turun (Buka)", settings.panelOpenAudioName to settings.panelOpenAudioUri),
-                                Triple("PANEL_CLOSE", "Panel Naik (Tutup)", settings.panelCloseAudioName to settings.panelCloseAudioUri)
+                                HudSlot("GATE", "Pintu Robot (Boot)", settings.gateAudioEnabled, settings.gateAudioName, settings.gateAudioUri),
+                                HudSlot("PANEL_OPEN", "Panel Turun (Buka)", settings.panelOpenAudioEnabled, settings.panelOpenAudioName, settings.panelOpenAudioUri),
+                                HudSlot("PANEL_CLOSE", "Panel Naik (Tutup)", settings.panelCloseAudioEnabled, settings.panelCloseAudioName, settings.panelCloseAudioUri)
                             )
-                            slots.forEachIndexed { idx, (key, label, pair) ->
-                                val (fileName, uri) = pair
+                            slots.forEachIndexed { idx, slot ->
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(label, color = titleCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    Text(fileName.ifBlank { "Default sintetis" }, color = subCol, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(slot.label, color = if (slot.enabled) titleCol else subCol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            Text(
+                                                if (!slot.enabled) "Nonaktif" else slot.fileName.ifBlank { "Default sintetis" },
+                                                color = subCol,
+                                                fontSize = 11.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Switch(
+                                            checked = slot.enabled,
+                                            onCheckedChange = { v ->
+                                                when (slot.key) {
+                                                    "GATE" -> vm.updateSettings { it.copy(gateAudioEnabled = v) }
+                                                    "PANEL_OPEN" -> vm.updateSettings { it.copy(panelOpenAudioEnabled = v) }
+                                                    else -> vm.updateSettings { it.copy(panelCloseAudioEnabled = v) }
+                                                }
+                                            }
+                                        )
+                                    }
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        OutlinedButton(onClick = { pickTarget = key; audioPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.weight(1f)) {
+                                        OutlinedButton(
+                                            onClick = { pickTarget = slot.key; audioPicker.launch(arrayOf("audio/*")) },
+                                            enabled = slot.enabled,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
                                             Text("Pilih MP3", fontSize = 11.sp)
                                         }
-                                        OutlinedButton(onClick = {
-                                            when (key) {
-                                                "GATE" -> vm.feedback.playGateIntro(settings)
-                                                "PANEL_OPEN" -> vm.feedback.playHudToggle(settings, true)
-                                                else -> vm.feedback.playHudToggle(settings, false)
+                                        OutlinedButton(
+                                            enabled = slot.enabled,
+                                            onClick = {
+                                                when (slot.key) {
+                                                    "GATE" -> vm.feedback.playGateIntro(settings)
+                                                    "PANEL_OPEN" -> vm.feedback.playHudToggle(settings, true)
+                                                    else -> vm.feedback.playHudToggle(settings, false)
+                                                }
                                             }
-                                        }) {
+                                        ) {
                                             Text("Tes", fontSize = 11.sp)
                                         }
-                                        if (uri.isNotBlank()) {
+                                        if (slot.uri.isNotBlank()) {
                                             TextButton(onClick = {
-                                                when (key) {
+                                                when (slot.key) {
                                                     "GATE" -> vm.updateSettings { it.copy(gateAudioUri = "", gateAudioName = "") }
                                                     "PANEL_OPEN" -> vm.updateSettings { it.copy(panelOpenAudioUri = "", panelOpenAudioName = "") }
                                                     else -> vm.updateSettings { it.copy(panelCloseAudioUri = "", panelCloseAudioName = "") }

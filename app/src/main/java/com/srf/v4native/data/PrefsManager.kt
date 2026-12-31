@@ -53,10 +53,13 @@ data class AppSettings(
     val dupAudioUri: String = "",
     val dupAudioName: String = "",
     // Audio HUD / Robot opsional (pilih MP3 manual, 0 file ditanam di APK)
+    val gateAudioEnabled: Boolean = true,
     val gateAudioUri: String = "",
     val gateAudioName: String = "",
+    val panelOpenAudioEnabled: Boolean = true,
     val panelOpenAudioUri: String = "",
     val panelOpenAudioName: String = "",
+    val panelCloseAudioEnabled: Boolean = true,
     val panelCloseAudioUri: String = "",
     val panelCloseAudioName: String = "",
     // Resi batal yang sudah pernah discan/ditolak (biar list Batal Hari Ini bersih)
@@ -133,10 +136,13 @@ class PrefsManager(context: Context) {
             okAudioName = prefs.getString("ok_audio_name", "") ?: "",
             dupAudioUri = prefs.getString("dup_audio_uri", "") ?: "",
             dupAudioName = prefs.getString("dup_audio_name", "") ?: "",
+            gateAudioEnabled = prefs.getBoolean("gate_audio_enabled", true),
             gateAudioUri = prefs.getString("gate_audio_uri", "") ?: "",
             gateAudioName = prefs.getString("gate_audio_name", "") ?: "",
+            panelOpenAudioEnabled = prefs.getBoolean("panel_open_audio_enabled", true),
             panelOpenAudioUri = prefs.getString("panel_open_audio_uri", "") ?: "",
             panelOpenAudioName = prefs.getString("panel_open_audio_name", "") ?: "",
+            panelCloseAudioEnabled = prefs.getBoolean("panel_close_audio_enabled", true),
             panelCloseAudioUri = prefs.getString("panel_close_audio_uri", "") ?: "",
             panelCloseAudioName = prefs.getString("panel_close_audio_name", "") ?: "",
             seenBatalResis = (prefs.getStringSet("seen_batal_resis", emptySet()) ?: emptySet()).toSet(),
@@ -193,10 +199,13 @@ class PrefsManager(context: Context) {
             .putString("ok_audio_name", s.okAudioName)
             .putString("dup_audio_uri", s.dupAudioUri)
             .putString("dup_audio_name", s.dupAudioName)
+            .putBoolean("gate_audio_enabled", s.gateAudioEnabled)
             .putString("gate_audio_uri", s.gateAudioUri)
             .putString("gate_audio_name", s.gateAudioName)
+            .putBoolean("panel_open_audio_enabled", s.panelOpenAudioEnabled)
             .putString("panel_open_audio_uri", s.panelOpenAudioUri)
             .putString("panel_open_audio_name", s.panelOpenAudioName)
+            .putBoolean("panel_close_audio_enabled", s.panelCloseAudioEnabled)
             .putString("panel_close_audio_uri", s.panelCloseAudioUri)
             .putString("panel_close_audio_name", s.panelCloseAudioName)
             .putStringSet("seen_batal_resis", s.seenBatalResis)

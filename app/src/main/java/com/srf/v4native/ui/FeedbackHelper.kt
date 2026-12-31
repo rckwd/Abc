@@ -273,7 +273,7 @@ class FeedbackHelper(private val context: Context) {
     }
 
     fun playGateIntro(settings: AppSettings) {
-        if (!settings.soundEnabled) return
+        if (!settings.soundEnabled || !settings.gateAudioEnabled) return
         if (settings.gateAudioUri.isNotBlank()) {
             val played = playUri(settings.gateAudioUri, settings.soundVolume)
             if (played) return
@@ -290,6 +290,8 @@ class FeedbackHelper(private val context: Context) {
 
     fun playHudToggle(settings: AppSettings, open: Boolean) {
         if (!settings.soundEnabled) return
+        if (open && !settings.panelOpenAudioEnabled) return
+        if (!open && !settings.panelCloseAudioEnabled) return
         val uri = if (open) settings.panelOpenAudioUri else settings.panelCloseAudioUri
         if (uri.isNotBlank()) {
             val played = playUri(uri, settings.soundVolume)
