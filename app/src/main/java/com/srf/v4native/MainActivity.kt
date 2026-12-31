@@ -537,6 +537,7 @@ private fun SrfApp(vm: MainViewModel, isDark: Boolean) {
                     paketList = paketList,
                     scanList = scanList,
                     sosCount = sosList.size,
+                    settings = settings,
                     onOpenSos = {
                         ensureCamera()
                         screen = MainScreen.SOS
@@ -910,6 +911,7 @@ private fun HomeCleanScreen(
     paketList: List<PaketEntity>,
     scanList: List<ScanEntity>,
     sosCount: Int,
+    settings: AppSettings,
     onOpenSos: () -> Unit,
     onOpenLaporan: () -> Unit,
     onPullQuick: () -> Unit,
