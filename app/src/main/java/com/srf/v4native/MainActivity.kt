@@ -2352,7 +2352,7 @@ private fun ScanKirimScreen(
                     else -> Color(0xFFF87171)
                 }
                 MechaBevelPanel(
-                    accent = accentCol,
+                    accentColor = accentCol,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -2623,7 +2623,7 @@ private fun ScanReturScreen(
                     else -> Triple("BATAL SUDAH DISCAN", batalList, Color(0xFFF87171))
                 }
                 MechaBevelPanel(
-                    accent = accentCol,
+                    accentColor = accentCol,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -2839,7 +2839,7 @@ private fun SosScreen(
                     else -> Color(0xFF4ADE80)
                 }
                 MechaBevelPanel(
-                    accent = accentCol,
+                    accentColor = accentCol,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
