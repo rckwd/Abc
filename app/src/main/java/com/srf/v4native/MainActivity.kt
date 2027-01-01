@@ -2248,6 +2248,10 @@ private fun ScanKirimScreen(
     var showSheet by remember { mutableStateOf<String?>(null) }
     var manualInput by remember { mutableStateOf("") }
     var expandedPanel by remember { mutableStateOf<String?>(null) } // "DICETAK" | "SCAN_TODAY" | "BATAL" | null
+    BackHandler(enabled = expandedPanel != null) {
+        expandedPanel = null
+        vm.feedback.playHudToggle(settings, false)
+    }
 
     val returnedResis = remember(scanList) { scanList.filter { it.jenis == "RETUR" }.map { it.resi.uppercase() }.toSet() }
     val antreanKeluar = remember(scanList) { scanList.filter { it.jenis == "KELUAR" && !it.synced } }
@@ -2309,19 +2313,28 @@ private fun ScanKirimScreen(
             }
         }
 
-        // Colorful rounded bottom pill buttons matching Image 4
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF000000))
-                .padding(horizontal = 6.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                .background(Color(0xFF0F172A))
+                .border(0.5.dp, Color(0xFF1E293B)),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ScannerPillBtn("TARIK\nDATA", Color(0xFF1D4ED8), null, Modifier.weight(1f)) { vm.pullData(mode = "kirim") }
-            ScannerPillBtn("UPDATE\nSHEET", Color(0xFF334155), antreanKeluar.size, Modifier.weight(1f)) { showSheet = "ANTREAN" }
-            ScannerPillBtn("RIWAYAT", Color(0xFF065F46), riwayatKeluar.size, Modifier.weight(1f)) { showSheet = "RIWAYAT" }
-            ScannerPillBtn("MANUAL", Color(0xFF6D28D9), null, Modifier.weight(1f)) { showSheet = "MANUAL" }
+            StatCell("Tarik Data", "↓", Color(0xFF60A5FA), Modifier.weight(1f).clickable {
+                vm.pullData(mode = "kirim")
+            })
+            StatDivider()
+            StatCell("Update Sheet", antreanKeluar.size.toString(), Color(0xFFCBD5E1), Modifier.weight(1f).clickable {
+                showSheet = "ANTREAN"
+            })
+            StatDivider()
+            StatCell("Riwayat", riwayatKeluar.size.toString(), Color(0xFF4ADE80), Modifier.weight(1f).clickable {
+                showSheet = "RIWAYAT"
+            })
+            StatDivider()
+            StatCell("Manual", "+", Color(0xFFC084FC), Modifier.weight(1f).clickable {
+                showSheet = "MANUAL"
+            })
         }
 
         // Sleek floating status bar
@@ -2507,44 +2520,27 @@ private fun ScanKirimScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF0F172A))
-                    .border(0.5.dp, Color(0xFF1E293B)),
+                    .background(Color(0xFF000000))
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                StatCell(
-                    label = "Belum Discan",
-                    value = dicetakList.size.toString(),
-                    valueColor = Color(0xFF38BDF8),
-                    modifier = Modifier.weight(1f).clickable {
-                        val next = if (expandedPanel == "DICETAK") null else "DICETAK"
-                        expandedPanel = next
-                        vm.feedback.playHudToggle(settings, next != null)
-                    }
-                )
-                StatDivider()
-                StatCell(
-                    label = "Scan Hari Ini",
-                    value = scanHariIniList.size.toString(),
-                    valueColor = Color(0xFF4ADE80),
-                    modifier = Modifier.weight(1f).clickable {
-                        val next = if (expandedPanel == "SCAN_TODAY") null else "SCAN_TODAY"
-                        expandedPanel = next
-                        vm.feedback.playHudToggle(settings, next != null)
-                    }
-                )
-                StatDivider()
-                StatCell(
-                    label = "Dibatalkan",
-                    value = batalHariIniList.size.toString(),
-                    valueColor = Color(0xFFF87171),
-                    modifier = Modifier.weight(1f).clickable {
-                        val next = if (expandedPanel == "BATAL") null else "BATAL"
-                        expandedPanel = next
-                        vm.feedback.playHudToggle(settings, next != null)
-                    }
-                )
+                ScannerPillBtn("BELUM\nDISCAN", Color(0xFF1D4ED8), dicetakList.size, Modifier.weight(1f)) {
+                    val next = if (expandedPanel == "DICETAK") null else "DICETAK"
+                    expandedPanel = next
+                    vm.feedback.playHudToggle(settings, next != null)
+                }
+                ScannerPillBtn("DIBATALKAN", Color(0xFF991B1B), batalHariIniList.size, Modifier.weight(1f)) {
+                    val next = if (expandedPanel == "BATAL") null else "BATAL"
+                    expandedPanel = next
+                    vm.feedback.playHudToggle(settings, next != null)
+                }
+                ScannerPillBtn("SCAN\nHARI INI", Color(0xFF065F46), scanHariIniList.size, Modifier.weight(1f)) {
+                    val next = if (expandedPanel == "SCAN_TODAY") null else "SCAN_TODAY"
+                    expandedPanel = next
+                    vm.feedback.playHudToggle(settings, next != null)
+                }
             }
-
         }
     }
 
@@ -2586,6 +2582,10 @@ private fun ScanReturScreen(
     var showSheet by remember { mutableStateOf<String?>(null) }
     var manualInput by remember { mutableStateOf("") }
     var expandedPanel by remember { mutableStateOf<String?>(null) } // "RETUR" | "GAGAL" | "BATAL" | null
+    BackHandler(enabled = expandedPanel != null) {
+        expandedPanel = null
+        vm.feedback.playHudToggle(settings, false)
+    }
 
     val returnedResis = remember(scanList) { scanList.filter { it.jenis == "RETUR" }.map { it.resi.uppercase() }.toSet() }
     val batalList = remember(paketList, returnedResis) { paketList.filter { isActiveBatal(it, returnedResis) } }
@@ -2638,72 +2638,30 @@ private fun ScanReturScreen(
             }
         }
 
-        if (settings.showStatsStrip) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF0F172A))
-                    .border(0.5.dp, Color(0xFF1E293B)),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                StatCell("Retur", returList.size.toString(), Color(0xFFFB923C), Modifier.weight(1f).clickable {
-                    val next = if (expandedPanel == "RETUR") null else "RETUR"
-                    expandedPanel = next
-                    vm.feedback.playHudToggle(settings, next != null)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF0F172A))
+                .border(0.5.dp, Color(0xFF1E293B)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (!settings.autoPullRetur) {
+                StatCell("Tarik Data", "↓", Color(0xFF60A5FA), Modifier.weight(1f).clickable {
+                    vm.pullData(mode = "retur")
                 })
                 StatDivider()
-                StatCell("Gagal/RTS", gagalList.size.toString(), Color(0xFFFBBF24), Modifier.weight(1f).clickable {
-                    val next = if (expandedPanel == "GAGAL") null else "GAGAL"
-                    expandedPanel = next
-                    vm.feedback.playHudToggle(settings, next != null)
-                })
-                StatDivider()
-                StatCell("Batal", batalList.size.toString(), Color(0xFFF87171), Modifier.weight(1f).clickable {
-                    val next = if (expandedPanel == "BATAL") null else "BATAL"
-                    expandedPanel = next
-                    vm.feedback.playHudToggle(settings, next != null)
-                })
             }
-            AnimatedVisibility(
-                visible = expandedPanel != null,
-                enter = expandVertically(),
-                exit = shrinkVertically()
-            ) {
-                val panelKey = expandedPanel
-                val (pTitle, pList, accentCol) = when (panelKey) {
-                    "RETUR" -> Triple("RETUR PEMBELI", returList, Color(0xFFFB923C))
-                    "GAGAL" -> Triple("GAGAL / RTS", gagalList, Color(0xFFFBBF24))
-                    else -> Triple("BATAL SUDAH DISCAN", batalList, Color(0xFFF87171))
-                }
-                MechaBevelPanel(
-                    accentColor = accentCol,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                    forceDark = true
-                ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("$pTitle (${pList.size})", color = accentCol, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("LIHAT SEMUA", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
-                                    expandedPanel = null
-                                    showSheet = panelKey
-                                })
-                                Text("TUTUP", color = Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.clickable {
-                                    expandedPanel = null
-                                    vm.feedback.playHudToggle(settings, false)
-                                })
-                            }
-                        }
-                        if (pList.isEmpty()) {
-                            Text("Kosong.", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                        } else {
-                            pList.take(3).forEach { p ->
-                                Text("${p.resi} · ${p.kurir} · ${p.sku.ifBlank { "-" }}", color = Color(0xFFE2E8F0), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Monospace)
-                            }
-                        }
-                    }
-                }
-            }
+            StatCell("Update Sheet", antreanRetur.size.toString(), Color(0xFFCBD5E1), Modifier.weight(1f).clickable {
+                showSheet = "ANTREAN"
+            })
+            StatDivider()
+            StatCell("Riwayat", riwayatRetur.size.toString(), Color(0xFF4ADE80), Modifier.weight(1f).clickable {
+                showSheet = "RIWAYAT"
+            })
+            StatDivider()
+            StatCell("Manual", "+", Color(0xFFC084FC), Modifier.weight(1f).clickable {
+                showSheet = "MANUAL"
+            })
         }
 
         Surface(
@@ -2772,22 +2730,88 @@ private fun ScanReturScreen(
                     if (!hasCameraPerm) Button(onClick = onRequestPerm) { Text("Izinkan Kamera") }
                 }
             }
+            AnimatedVisibility(
+                visible = expandedPanel != null,
+                enter = expandVertically(),
+                exit = shrinkVertically(),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                val panelKey = expandedPanel
+                val (pTitle, pList, accentCol) = when (panelKey) {
+                    "RETUR" -> Triple("RETUR PEMBELI", returList, Color(0xFFFB923C))
+                    "GAGAL" -> Triple("GAGAL / RTS", gagalList, Color(0xFFFBBF24))
+                    else -> Triple("BATAL SUDAH DISCAN", batalList, Color(0xFFF87171))
+                }
+                MechaBevelPanel(
+                    accentColor = accentCol,
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp),
+                    forceDark = true
+                ) {
+                    Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("$pTitle (${pList.size})", color = accentCol, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("FILTER / POPUP", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                                    expandedPanel = null
+                                    showSheet = panelKey
+                                })
+                                Text("TUTUP", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                                    expandedPanel = null
+                                    vm.feedback.playHudToggle(settings, false)
+                                })
+                            }
+                        }
+                        if (pList.isEmpty()) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("Kosong.", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            }
+                        } else {
+                            LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                items(pList, key = { it.uid }) { p ->
+                                    val skuLine = listOf(p.sku, p.variasi).map { it.trim() }.filter { it.isNotBlank() && it != "-" }.joinToString(" · ")
+                                    Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        Row(modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            PlatformLogo(p.platform, 18)
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(p.resi, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                if (skuLine.isNotBlank()) Text(skuLine, color = Color(0xFFCBD5E1), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                            CourierPill(p.kurir)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF000000))
-                .padding(horizontal = 6.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (!settings.autoPullRetur) {
-                ScannerPillBtn("TARIK\nDATA", Color(0xFF1D4ED8), null, Modifier.weight(1f)) { vm.pullData(mode = "retur") }
+        if (settings.showStatsStrip) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF000000))
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ScannerPillBtn("RETUR", Color(0xFFC2410C), returList.size, Modifier.weight(1f)) {
+                    val next = if (expandedPanel == "RETUR") null else "RETUR"
+                    expandedPanel = next
+                    vm.feedback.playHudToggle(settings, next != null)
+                }
+                ScannerPillBtn("GAGAL / RTS", Color(0xFFB45309), gagalList.size, Modifier.weight(1f)) {
+                    val next = if (expandedPanel == "GAGAL") null else "GAGAL"
+                    expandedPanel = next
+                    vm.feedback.playHudToggle(settings, next != null)
+                }
+                ScannerPillBtn("BATAL", Color(0xFF991B1B), batalList.size, Modifier.weight(1f)) {
+                    val next = if (expandedPanel == "BATAL") null else "BATAL"
+                    expandedPanel = next
+                    vm.feedback.playHudToggle(settings, next != null)
+                }
             }
-            ScannerPillBtn("UPDATE\nSHEET", Color(0xFF334155), antreanRetur.size, Modifier.weight(1f)) { showSheet = "ANTREAN" }
-            ScannerPillBtn("RIWAYAT", Color(0xFF065F46), riwayatRetur.size, Modifier.weight(1f)) { showSheet = "RIWAYAT" }
-            ScannerPillBtn("MANUAL", Color(0xFF6D28D9), null, Modifier.weight(1f)) { showSheet = "MANUAL" }
         }
     }
 
@@ -2831,6 +2855,10 @@ private fun SosScreen(
     var torchOn by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf<String?>(null) }
     var expandedPanel by remember { mutableStateOf<String?>(null) } // "DICETAK" | "SOS" | "ANTREAN" | null
+    BackHandler(enabled = expandedPanel != null) {
+        expandedPanel = null
+        vm.feedback.playHudToggle(settings, false)
+    }
 
     val returnedResis = remember(scanList) { scanList.filter { it.jenis == "RETUR" }.map { it.resi.uppercase() }.toSet() }
     val antreanKeluar = remember(scanList) { scanList.filter { it.jenis == "KELUAR" && !it.synced } }
@@ -2855,73 +2883,28 @@ private fun SosScreen(
             MiniTopBtn(if (isSyncing) "..." else "PUSH", Color(0xFF16A34A)) { vm.requestPushPending("KELUAR") }
         }
 
-        if (settings.showStatsStrip) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF1E1B1B))
-                    .border(0.5.dp, Color(0xFF7F1D1D)),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                StatCell("Belum Discan", dicetakCount.toString(), Color(0xFF38BDF8), Modifier.weight(1f).clickable {
-                    val next = if (expandedPanel == "DICETAK") null else "DICETAK"
-                    expandedPanel = next
-                    vm.feedback.playHudToggle(settings, next != null)
-                })
-                StatDivider()
-                StatCell("SOS", sosList.size.toString(), Color(0xFFFCA5A5), Modifier.weight(1f).clickable {
-                    val next = if (expandedPanel == "SOS") null else "SOS"
-                    expandedPanel = next
-                    vm.feedback.playHudToggle(settings, next != null)
-                })
-                StatDivider()
-                StatCell("Update Sheet", queuedKeluarResis.size.toString(), Color(0xFF4ADE80), Modifier.weight(1f).clickable {
-                    val next = if (expandedPanel == "ANTREAN") null else "ANTREAN"
-                    expandedPanel = next
-                    vm.feedback.playHudToggle(settings, next != null)
-                })
-            }
-            AnimatedVisibility(
-                visible = expandedPanel != null,
-                enter = expandVertically(),
-                exit = shrinkVertically()
-            ) {
-                val panelKey = expandedPanel
-                val accentCol = when (panelKey) {
-                    "DICETAK" -> Color(0xFF38BDF8)
-                    "SOS" -> Color(0xFFFCA5A5)
-                    else -> Color(0xFF4ADE80)
-                }
-                MechaBevelPanel(
-                    accentColor = accentCol,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                    forceDark = true
-                ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        val header = when (panelKey) {
-                            "DICETAK" -> "BELUM DISCAN ($dicetakCount)"
-                            "SOS" -> "SOS LOKAL (${sosList.size})"
-                            else -> "UPDATE SHEET (${antreanKeluar.size})"
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(header, color = accentCol, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
-                            Text("TUTUP", color = Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.clickable {
-                                expandedPanel = null
-                                vm.feedback.playHudToggle(settings, false)
-                            })
-                        }
-                        when (panelKey) {
-                            "SOS" -> sosList.take(3).forEach { it ->
-                                Text("${it.resi} · ${it.kurir} · ${it.reason}", color = if (it.isRed) Color(0xFFFCA5A5) else Color(0xFFE2E8F0), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Monospace)
-                            }
-                            "ANTREAN" -> antreanKeluar.take(3).forEach { s ->
-                                Text("${s.resi} · ${formatTime(s.waktu)} · ${s.kurir}", color = Color(0xFFE2E8F0), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Monospace)
-                            }
-                            else -> Text("Ketuk TARIK lalu TEMBAK setelah selesai scan offline.", color = Color(0xFFCBD5E1), fontSize = 10.sp)
-                        }
-                    }
-                }
-            }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF1E1B1B))
+                .border(0.5.dp, Color(0xFF7F1D1D)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StatCell("Tembak", "⚡", Color(0xFFFBBF24), Modifier.weight(1f).clickable {
+                vm.tembakSosKeDicetak()
+            })
+            StatDivider()
+            StatCell("SOS Lokal", sosList.size.toString(), Color(0xFFFCA5A5), Modifier.weight(1f).clickable {
+                showSheet = "SOS"
+            })
+            StatDivider()
+            StatCell("Batal (-)", activeBatal.size.toString(), Color(0xFFF87171), Modifier.weight(1f).clickable {
+                showSheet = "BATAL"
+            })
+            StatDivider()
+            StatCell("Update Sheet", antreanKeluar.size.toString(), Color(0xFF4ADE80), Modifier.weight(1f).clickable {
+                showSheet = "ANTREAN"
+            })
         }
 
         Surface(
@@ -2979,20 +2962,109 @@ private fun SosScreen(
                     if (!hasCameraPerm) Button(onClick = onRequestPerm) { Text("Izinkan Kamera") }
                 }
             }
+            AnimatedVisibility(
+                visible = expandedPanel != null,
+                enter = expandVertically(),
+                exit = shrinkVertically(),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                val panelKey = expandedPanel
+                val accentCol = when (panelKey) {
+                    "DICETAK" -> Color(0xFF38BDF8)
+                    "SOS" -> Color(0xFFFCA5A5)
+                    else -> Color(0xFF4ADE80)
+                }
+                val header = when (panelKey) {
+                    "DICETAK" -> "BELUM DISCAN ($dicetakCount)"
+                    "SOS" -> "SOS LOKAL (${sosList.size})"
+                    else -> "UPDATE SHEET (${antreanKeluar.size})"
+                }
+                MechaBevelPanel(
+                    accentColor = accentCol,
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp),
+                    forceDark = true
+                ) {
+                    Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(header, color = accentCol, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                            Text("TUTUP", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                                expandedPanel = null
+                                vm.feedback.playHudToggle(settings, false)
+                            })
+                        }
+                        when (panelKey) {
+                            "SOS" -> {
+                                if (sosList.isEmpty()) {
+                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Kosong.", color = Color(0xFF94A3B8), fontSize = 12.sp) }
+                                } else {
+                                    LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        items(sosList, key = { it.resi }) { item ->
+                                            Surface(color = if (item.isRed) Color(0xFF2B1218) else Color(0xFF1E293B), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                                Row(modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(item.resi, color = if (item.isRed) Color(0xFFFCA5A5) else Color.White, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        if (item.reason.isNotBlank()) Text(item.reason, color = Color(0xFFCBD5E1), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    }
+                                                    CourierPill(item.kurir)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            "ANTREAN" -> {
+                                if (antreanKeluar.isEmpty()) {
+                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Kosong.", color = Color(0xFF94A3B8), fontSize = 12.sp) }
+                                } else {
+                                    LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        items(antreanKeluar, key = { it.id }) { s ->
+                                            Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                                Row(modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(s.resi, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        Text(formatTime(s.waktu), color = Color(0xFFCBD5E1), fontSize = 10.sp)
+                                                    }
+                                                    CourierPill(s.kurir)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            else -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("Ketuk TARIK lalu TEMBAK setelah selesai scan offline.", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF000000))
-                .padding(horizontal = 6.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ScannerPillBtn("TEMBAK", Color(0xFFD97706), null, Modifier.weight(1f)) { vm.tembakSosKeDicetak() }
-            ScannerPillBtn("SOS LOKAL", Color(0xFF7F1D1D), sosList.size, Modifier.weight(1f)) { showSheet = "SOS" }
-            ScannerPillBtn("BATAL (-)", Color(0xFF991B1B), activeBatal.size, Modifier.weight(1f)) { showSheet = "BATAL" }
-            ScannerPillBtn("UPDATE SHEET", Color(0xFF065F46), antreanKeluar.size, Modifier.weight(1f)) { showSheet = "ANTREAN" }
+        if (settings.showStatsStrip) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF000000))
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ScannerPillBtn("BELUM\nDISCAN", Color(0xFF1D4ED8), dicetakCount, Modifier.weight(1f)) {
+                    val next = if (expandedPanel == "DICETAK") null else "DICETAK"
+                    expandedPanel = next
+                    vm.feedback.playHudToggle(settings, next != null)
+                }
+                ScannerPillBtn("SOS\nLOKAL", Color(0xFF7F1D1D), sosList.size, Modifier.weight(1f)) {
+                    val next = if (expandedPanel == "SOS") null else "SOS"
+                    expandedPanel = next
+                    vm.feedback.playHudToggle(settings, next != null)
+                }
+                ScannerPillBtn("UPDATE\nSHEET", Color(0xFF065F46), queuedKeluarResis.size, Modifier.weight(1f)) {
+                    val next = if (expandedPanel == "ANTREAN") null else "ANTREAN"
+                    expandedPanel = next
+                    vm.feedback.playHudToggle(settings, next != null)
+                }
+            }
         }
     }
 
