@@ -678,7 +678,9 @@ private fun SrfApp(vm: MainViewModel, isDark: Boolean) {
             },
             onCopyText = { label, text ->
                 copyToClipboard(context, label, text)
-            }
+            },
+            onConfirmMultiQty = { vm.confirmPendingMultiQty() },
+            onDeferMultiQty = { vm.deferPendingMultiQty() }
         )
     }
 
@@ -2307,110 +2309,19 @@ private fun ScanKirimScreen(
             }
         }
 
-        if (settings.showStatsStrip) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF0F172A))
-                    .border(0.5.dp, Color(0xFF1E293B)),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                StatCell(
-                    label = "Belum Discan",
-                    value = dicetakList.size.toString(),
-                    valueColor = Color(0xFF38BDF8),
-                    modifier = Modifier.weight(1f).clickable {
-                        val next = if (expandedPanel == "DICETAK") null else "DICETAK"
-                        expandedPanel = next
-                        vm.feedback.playHudToggle(settings, next != null)
-                    }
-                )
-                StatDivider()
-                StatCell(
-                    label = "Scan Hari Ini",
-                    value = scanHariIniList.size.toString(),
-                    valueColor = Color(0xFF4ADE80),
-                    modifier = Modifier.weight(1f).clickable {
-                        val next = if (expandedPanel == "SCAN_TODAY") null else "SCAN_TODAY"
-                        expandedPanel = next
-                        vm.feedback.playHudToggle(settings, next != null)
-                    }
-                )
-                StatDivider()
-                StatCell(
-                    label = "Dibatalkan",
-                    value = batalHariIniList.size.toString(),
-                    valueColor = Color(0xFFF87171),
-                    modifier = Modifier.weight(1f).clickable {
-                        val next = if (expandedPanel == "BATAL") null else "BATAL"
-                        expandedPanel = next
-                        vm.feedback.playHudToggle(settings, next != null)
-                    }
-                )
-            }
-            AnimatedVisibility(
-                visible = expandedPanel != null,
-                enter = expandVertically(),
-                exit = shrinkVertically()
-            ) {
-                val panelKey = expandedPanel
-                val accentCol = when (panelKey) {
-                    "DICETAK" -> Color(0xFF38BDF8)
-                    "SCAN_TODAY" -> Color(0xFF4ADE80)
-                    else -> Color(0xFFF87171)
-                }
-                MechaBevelPanel(
-                    accentColor = accentCol,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                    forceDark = true
-                ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        val (pTitle, pCount, sheetKey) = when (panelKey) {
-                            "DICETAK" -> Triple("BELUM DISCAN", dicetakList.size, "DICETAK")
-                            "SCAN_TODAY" -> Triple("SCAN HARI INI", scanHariIniList.size, "RIWAYAT")
-                            else -> Triple("DIBATALKAN HARI INI", batalHariIniList.size, "BATAL")
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("$pTitle ($pCount)", color = accentCol, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "LIHAT SEMUA",
-                                    color = Color.White,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.clickable {
-                                        expandedPanel = null
-                                        showSheet = sheetKey
-                                    }
-                                )
-                                Text(
-                                    "TUTUP",
-                                    color = Color(0xFF94A3B8),
-                                    fontSize = 10.sp,
-                                    modifier = Modifier.clickable {
-                                        expandedPanel = null
-                                        vm.feedback.playHudToggle(settings, false)
-                                    }
-                                )
-                            }
-                        }
-                        when (panelKey) {
-                            "DICETAK" -> dicetakList.take(3).forEach { p ->
-                                Text("${p.resi} · ${p.kurir} · ${p.sku.ifBlank { "-" }}", color = Color(0xFFE2E8F0), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Monospace)
-                            }
-                            "SCAN_TODAY" -> scanHariIniList.take(3).forEach { s ->
-                                Text("${s.resi} · ${formatTime(s.waktu)} · ${s.kurir}", color = Color(0xFFE2E8F0), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Monospace)
-                            }
-                            else -> batalHariIniList.take(3).forEach { p ->
-                                Text("${p.resi} · ${p.kurir} · ${p.sku.ifBlank { "-" }}", color = Color(0xFFFCA5A5), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Monospace)
-                            }
-                        }
-                        if (pCount == 0) {
-                            Text("Kosong.", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                        }
-                    }
-                }
-            }
+        // Colorful rounded bottom pill buttons matching Image 4
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF000000))
+                .padding(horizontal = 6.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ScannerPillBtn("TARIK\nDATA", Color(0xFF1D4ED8), null, Modifier.weight(1f)) { vm.pullData(mode = "kirim") }
+            ScannerPillBtn("UPDATE\nSHEET", Color(0xFF334155), antreanKeluar.size, Modifier.weight(1f)) { showSheet = "ANTREAN" }
+            ScannerPillBtn("RIWAYAT", Color(0xFF065F46), riwayatKeluar.size, Modifier.weight(1f)) { showSheet = "RIWAYAT" }
+            ScannerPillBtn("MANUAL", Color(0xFF6D28D9), null, Modifier.weight(1f)) { showSheet = "MANUAL" }
         }
 
         // Sleek floating status bar
@@ -2486,21 +2397,154 @@ private fun ScanKirimScreen(
                     }
                 }
             }
+        
+            androidx.compose.animation.AnimatedVisibility(
+                visible = expandedPanel != null,
+                enter = expandVertically(),
+                exit = shrinkVertically(),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                val panelKey = expandedPanel
+                val accentCol = when (panelKey) {
+                    "DICETAK" -> Color(0xFF38BDF8)
+                    "SCAN_TODAY" -> Color(0xFF4ADE80)
+                    else -> Color(0xFFF87171)
+                }
+                val (pTitle, pCount, sheetKey) = when (panelKey) {
+                    "DICETAK" -> Triple("BELUM DISCAN", dicetakList.size, "DICETAK")
+                    "SCAN_TODAY" -> Triple("SCAN HARI INI", scanHariIniList.size, "RIWAYAT")
+                    else -> Triple("DIBATALKAN HARI INI", batalHariIniList.size, "BATAL")
+                }
+                MechaBevelPanel(
+                    accentColor = accentCol,
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp),
+                    forceDark = true
+                ) {
+                    Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("$pTitle ($pCount)", color = accentCol, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "FILTER / POPUP",
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable {
+                                        expandedPanel = null
+                                        showSheet = sheetKey
+                                    }
+                                )
+                                Text(
+                                    "TUTUP",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable {
+                                        expandedPanel = null
+                                        vm.feedback.playHudToggle(settings, false)
+                                    }
+                                )
+                            }
+                        }
+                        if (pCount == 0) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("Kosong.", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                when (panelKey) {
+                                    "DICETAK" -> items(dicetakList, key = { it.uid }) { p ->
+                                        val skuLine = listOf(p.sku, p.variasi).map { it.trim() }.filter { it.isNotBlank() && it != "-" }.joinToString(" · ")
+                                        Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                            Row(modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                PlatformLogo(p.platform, 18)
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(p.resi, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    if (skuLine.isNotBlank()) Text(skuLine, color = Color(0xFFCBD5E1), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                }
+                                                CourierPill(p.kurir)
+                                            }
+                                        }
+                                    }
+                                    "SCAN_TODAY" -> items(scanHariIniList, key = { it.id }) { s ->
+                                        val skuLine = listOf(s.sku, s.variasi).map { it.trim() }.filter { it.isNotBlank() && it != "-" }.joinToString(" · ")
+                                        Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                            Row(modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                PlatformLogo(s.platform, 18)
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(s.resi, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text("${formatTime(s.waktu)}${if (skuLine.isNotBlank()) " · $skuLine" else ""}", color = Color(0xFFCBD5E1), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                }
+                                                CourierPill(s.kurir)
+                                            }
+                                        }
+                                    }
+                                    else -> items(batalHariIniList, key = { it.uid }) { p ->
+                                        val skuLine = listOf(p.sku, p.variasi).map { it.trim() }.filter { it.isNotBlank() && it != "-" }.joinToString(" · ")
+                                        Surface(color = Color(0xFF2B1218), border = BorderStroke(0.5.dp, Color(0xFFEF4444)), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                            Row(modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                PlatformLogo(p.platform, 18)
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(p.resi, color = Color(0xFFFCA5A5), fontWeight = FontWeight.Bold, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    if (skuLine.isNotBlank()) Text(skuLine, color = Color(0xFFFECACA), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                }
+                                                CourierPill(p.kurir)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        // Colorful rounded bottom pill buttons matching Image 4
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF000000))
-                .padding(horizontal = 6.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ScannerPillBtn("TARIK\nDATA", Color(0xFF1D4ED8), null, Modifier.weight(1f)) { vm.pullData(mode = "kirim") }
-            ScannerPillBtn("UPDATE\nSHEET", Color(0xFF334155), antreanKeluar.size, Modifier.weight(1f)) { showSheet = "ANTREAN" }
-            ScannerPillBtn("RIWAYAT", Color(0xFF065F46), riwayatKeluar.size, Modifier.weight(1f)) { showSheet = "RIWAYAT" }
-            ScannerPillBtn("MANUAL", Color(0xFF6D28D9), null, Modifier.weight(1f)) { showSheet = "MANUAL" }
+        if (settings.showStatsStrip) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF0F172A))
+                    .border(0.5.dp, Color(0xFF1E293B)),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StatCell(
+                    label = "Belum Discan",
+                    value = dicetakList.size.toString(),
+                    valueColor = Color(0xFF38BDF8),
+                    modifier = Modifier.weight(1f).clickable {
+                        val next = if (expandedPanel == "DICETAK") null else "DICETAK"
+                        expandedPanel = next
+                        vm.feedback.playHudToggle(settings, next != null)
+                    }
+                )
+                StatDivider()
+                StatCell(
+                    label = "Scan Hari Ini",
+                    value = scanHariIniList.size.toString(),
+                    valueColor = Color(0xFF4ADE80),
+                    modifier = Modifier.weight(1f).clickable {
+                        val next = if (expandedPanel == "SCAN_TODAY") null else "SCAN_TODAY"
+                        expandedPanel = next
+                        vm.feedback.playHudToggle(settings, next != null)
+                    }
+                )
+                StatDivider()
+                StatCell(
+                    label = "Dibatalkan",
+                    value = batalHariIniList.size.toString(),
+                    valueColor = Color(0xFFF87171),
+                    modifier = Modifier.weight(1f).clickable {
+                        val next = if (expandedPanel == "BATAL") null else "BATAL"
+                        expandedPanel = next
+                        vm.feedback.playHudToggle(settings, next != null)
+                    }
+                )
+            }
+
         }
     }
 
@@ -3492,14 +3536,27 @@ private fun SettingScreen(
                     }
                     item { SettingsSectionLabel("TENTANG APLIKASI", subCol) }
                     item {
+                        val (realVerName, realVerCode) = remember { getAppVersionInfo(context) }
+                        val aboutText = "SRF V4 - Scan Resi Flow\nVersi: v$realVerName ($realVerCode)\nPerangkat: ${settings.deviceName}\nCache lokal: ${paketList.size} resi ($cacheLabel)\nStatus: ${if (isOnline) "Online" else "Offline"}"
                         SettingsGroupCard(cardBg, cardBorder) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("SRF V4 Native", color = titleCol, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
-                                val (realVerName, realVerCode) = remember { getAppVersionInfo(context) }
-                                Text("Versi: v$realVerName (versionCode $realVerCode)", color = subCol, fontSize = 12.sp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        copyToClipboard(context, "Tentang SRF V4 SE", aboutText)
+                                        Toast.makeText(context, "Info aplikasi disalin", Toast.LENGTH_SHORT).show()
+                                    }
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("SRF V4 - Scan Resi Flow", color = titleCol, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                                    Text("Salin", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Text("Versi: v$realVerName ($realVerCode)", color = subCol, fontSize = 12.sp)
                                 Text("Perangkat: ${settings.deviceName}", color = subCol, fontSize = 12.sp)
-                                Text("Cache lokal: ${paketList.size} resi tersimpan", color = subCol, fontSize = 12.sp)
-                                Text("Status jaringan: ${if (isOnline) "Online" else "Offline"}", color = if (isOnline) Color(0xFF16A34A) else Color(0xFFDC2626), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Cache lokal: ${paketList.size} resi ($cacheLabel)", color = subCol, fontSize = 12.sp)
+                                Text("Status: ${if (isOnline) "Online" else "Offline"}", color = if (isOnline) Color(0xFF16A34A) else Color(0xFFDC2626), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -3780,14 +3837,37 @@ private fun SettingScreen(
                 "DATA" -> {
                     item { SettingsSectionLabel("RINGKASAN GUDANG", subCol) }
                     item {
+                        val copyDataBlock = "Perangkat: ${settings.deviceName}\nStatus: ${if (isOnline) "Online" else "Offline"}\nResi Tersimpan: ${paketList.size}\nAntrean Lokal: $pendingCount\nGagal Sinkron: $failedSyncCount\nKapasitas Cache: $cacheLabel"
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SettingsKpiCard("Resi Tersimpan", paketList.size.toString(), accent, cardBg, cardBorder, subCol, Modifier.weight(1f))
-                                SettingsKpiCard("Antrean Lokal", pendingCount.toString(), Color(0xFFD97706), cardBg, cardBorder, subCol, Modifier.weight(1f))
+                                SettingsKpiCard("Resi Tersimpan", paketList.size.toString(), accent, cardBg, cardBorder, subCol, Modifier.weight(1f).clickable {
+                                    copyToClipboard(context, "Resi Tersimpan", paketList.size.toString())
+                                    Toast.makeText(context, "Disalin: ${paketList.size}", Toast.LENGTH_SHORT).show()
+                                })
+                                SettingsKpiCard("Antrean Lokal", pendingCount.toString(), Color(0xFFD97706), cardBg, cardBorder, subCol, Modifier.weight(1f).clickable {
+                                    copyToClipboard(context, "Antrean Lokal", pendingCount.toString())
+                                    Toast.makeText(context, "Disalin: $pendingCount", Toast.LENGTH_SHORT).show()
+                                })
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SettingsKpiCard("Gagal Sinkron", failedSyncCount.toString(), Color(0xFFDC2626), cardBg, cardBorder, subCol, Modifier.weight(1f))
-                                SettingsKpiCard("Kapasitas Cache", cacheLabel, titleCol, cardBg, cardBorder, subCol, Modifier.weight(1f))
+                                SettingsKpiCard("Gagal Sinkron", failedSyncCount.toString(), Color(0xFFDC2626), cardBg, cardBorder, subCol, Modifier.weight(1f).clickable {
+                                    copyToClipboard(context, "Gagal Sinkron", failedSyncCount.toString())
+                                    Toast.makeText(context, "Disalin: $failedSyncCount", Toast.LENGTH_SHORT).show()
+                                })
+                                SettingsKpiCard("Kapasitas Cache", cacheLabel, titleCol, cardBg, cardBorder, subCol, Modifier.weight(1f).clickable {
+                                    copyToClipboard(context, "Kapasitas Cache", cacheLabel)
+                                    Toast.makeText(context, "Disalin: $cacheLabel", Toast.LENGTH_SHORT).show()
+                                })
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    copyToClipboard(context, "Ringkasan Data SRF V4 SE", copyDataBlock)
+                                    Toast.makeText(context, "Semua ringkasan data disalin", Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text("Salin Semua Data (Tap KPI untuk satuan)", color = accent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -4156,7 +4236,9 @@ private fun GlobalPopupHost(
     onDismiss: () -> Unit,
     onPullNow: () -> Unit,
     onConfirmPush: (String?) -> Unit,
-    onCopyText: (String, String) -> Unit
+    onCopyText: (String, String) -> Unit,
+    onConfirmMultiQty: () -> Unit,
+    onDeferMultiQty: () -> Unit
 ) {
     when (popup) {
         is AppPopup.NoData -> AlertDialog(
@@ -4188,17 +4270,30 @@ private fun GlobalPopupHost(
             confirmButton = { Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = Color.White)) { Text("OK, TARIK", color = Color(0xFF7F1D1D), fontWeight = FontWeight.Bold) } }
         )
         is AppPopup.MultiQtyWarning -> AlertDialog(
-            onDismissRequest = onDismiss,
+            onDismissRequest = onDeferMultiQty,
             containerColor = Color(0xFF78350F),
             title = { Text("CEK ISI PAKET (${popup.qtyNum} PCS)", color = Color(0xFFFDE047), fontWeight = FontWeight.ExtraBold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Belum masuk ke sheet / antrean. Cek dulu isi paketnya:", color = Color(0xFFFDE68A), fontSize = 12.sp)
                     Text(popup.resi, color = Color.White, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text("${popup.kurir} · ${popup.toko}", color = Color(0xFFFDE68A), fontSize = 12.sp)
                     Text("${popup.sku} ${popup.variasi}".trim(), color = Color.White, fontSize = 12.sp)
                 }
             },
-            confirmButton = { Button(onClick = onDismiss) { Text("OK") } }
+            confirmButton = {
+                Button(
+                    onClick = onConfirmMultiQty,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                ) {
+                    Text("LANJUT (MASUK SHEET)", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDeferMultiQty) {
+                    Text("TUNDA DULU", color = Color(0xFFFDE047), fontWeight = FontWeight.Bold)
+                }
+            }
         )
         is AppPopup.DoubleScanWarning -> AlertDialog(
             onDismissRequest = onDismiss,

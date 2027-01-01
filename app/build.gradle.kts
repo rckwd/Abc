@@ -12,8 +12,8 @@ android {
         applicationId = "com.srf.v4native"
         minSdk = 24
         targetSdk = 34
-        versionCode = 77
-        versionName = "4.9-SE-r11.3-LITE"
+        versionCode = 79
+        versionName = "4.9-SE-r12"
 
         ndk {
             abiFilters += "arm64-v8a"

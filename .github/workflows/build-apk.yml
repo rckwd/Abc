@@ -1,4 +1,4 @@
-name: Build SRF V4 Native APK (LITE)
+name: Build SRF V4 SE APK
 
 on:
   push:
@@ -24,11 +24,11 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build LITE Release APK (R8 + arm64-v8a)
+      - name: Build SRF V4 SE Release APK
         run: gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Upload LITE Release APK
+      - name: Upload SRF V4 SE APK
         uses: actions/upload-artifact@v4
         with:
-          name: SRF-V4-Native-SE-v4.9-r11.3-LITE
+          name: SRF-V4-SE-v4.9-r12
           path: app/build/outputs/apk/release/app-release.apk

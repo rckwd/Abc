@@ -154,7 +154,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissBanner() { _banner.value = null }
-    fun dismissPopup() { _activePopup.value = null }
+    private var pendingMultiQtyScan: ScanEntity? = null
+
+    fun dismissPopup() {
+        if (_activePopup.value is AppPopup.MultiQtyWarning) {
+            deferPendingMultiQty()
+        } else {
+            _activePopup.value = null
+        }
+    }
+
+    fun confirmPendingMultiQty() {
+        val pending = pendingMultiQtyScan
+        pendingMultiQtyScan = null
+        _activePopup.value = null
+        if (pending == null) return
+        viewModelScope.launch {
+            scanDao.insert(pending)
+            _lastCourier.value = pending.kurir
+            _scanFlash.value = ScanFlashState("✓ ${pending.kurir}", pending.resi, "TERKONFIRMASI · ISI ${pending.qty}", "OK")
+            _banner.value = BannerState("Scan ${pending.jenis} OK [${pending.kurir} · ISI ${pending.qty}]: ${pending.resi}")
+            scheduleAutoPushIfEnabled(pending.jenis)
+        }
+    }
+
+    fun deferPendingMultiQty() {
+        val resi = pendingMultiQtyScan?.resi ?: (_activePopup.value as? AppPopup.MultiQtyWarning)?.resi.orEmpty()
+        pendingMultiQtyScan = null
+        _activePopup.value = null
+        if (resi.isNotBlank()) {
+            _scanFlash.value = ScanFlashState("DITUNDA", resi, "BELUM MASUK SHEET", "WARN")
+            _banner.value = BannerState("DITUNDA (cek jumlah barang): $resi — belum masuk sheet.")
+        }
+    }
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
         val prev = _settings.value
@@ -491,20 +523,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
 
             val qtyNum = cached?.qty?.toIntOrNull()?.coerceAtLeast(1) ?: 1
-            scanDao.insert(
-                ScanEntity(
-                    resi = resi,
-                    jenis = jenis,
-                    waktu = now,
-                    synced = false,
-                    sku = cached?.sku.orEmpty(),
-                    variasi = cached?.variasi.orEmpty(),
-                    qty = qtyNum.toString(),
-                    toko = cached?.toko.orEmpty(),
-                    platform = platform,
-                    kurir = kurir
-                )
+            val scanEntity = ScanEntity(
+                resi = resi,
+                jenis = jenis,
+                waktu = now,
+                synced = false,
+                sku = cached?.sku.orEmpty(),
+                variasi = cached?.variasi.orEmpty(),
+                qty = qtyNum.toString(),
+                toko = cached?.toko.orEmpty(),
+                platform = platform,
+                kurir = kurir
             )
+
+            // Tahan dulu kalau paket KELUAR isi > 1 agar tidak langsung masuk sheet sebelum dicek
+            if (jenis == "KELUAR" && qtyNum > 1 && s.multiQtyAlertEnabled) {
+                pendingMultiQtyScan = scanEntity
+                _scanFlash.value = ScanFlashState("ISI $qtyNum · $kurir", resi, "TUNGGU KONFIRMASI", "WARN")
+                feedback.playMultiQtyWarning(s, kurir, qtyNum)
+                if (s.vibrateEnabled) feedback.vibrate(true, s.vibrateIntensity)
+                _activePopup.value = AppPopup.MultiQtyWarning(
+                    resi, kurir, qtyNum, cached?.sku.orEmpty(), cached?.variasi.orEmpty(), cached?.toko.orEmpty()
+                )
+                _banner.value = BannerState("TAHAN [$kurir · ISI $qtyNum]: $resi — pilih Lanjut atau Tunda dulu.")
+                return@launch
+            }
+
+            scanDao.insert(scanEntity)
             if (jenis == "RETUR" && cached != null) {
                 paketDao.markReturned(listOf(resi))
             }
@@ -517,13 +562,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _activePopup.value = AppPopup.ReturCheck(
                     resi, kurir, platform, cached?.status ?: "Retur", qtyNum,
                     cached?.sku.orEmpty(), cached?.variasi.orEmpty(), cached?.toko.orEmpty(), cached?.tanggal.orEmpty()
-                )
-            } else if (jenis == "KELUAR" && qtyNum > 1 && s.multiQtyAlertEnabled) {
-                _scanFlash.value = ScanFlashState("ISI $qtyNum · $kurir", resi, "CEK JUMLAH BARANG", "WARN")
-                feedback.playMultiQtyWarning(s, kurir, qtyNum)
-                if (s.vibrateEnabled) feedback.vibrate(true, s.vibrateIntensity)
-                _activePopup.value = AppPopup.MultiQtyWarning(
-                    resi, kurir, qtyNum, cached?.sku.orEmpty(), cached?.variasi.orEmpty(), cached?.toko.orEmpty()
                 )
             } else {
                 _scanFlash.value = ScanFlashState("✓ $kurir", resi, "TERDETEKSI · ISI $qtyNum", "OK")
