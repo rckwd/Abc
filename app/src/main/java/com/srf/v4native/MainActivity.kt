@@ -2730,7 +2730,7 @@ private fun ScanReturScreen(
                     if (!hasCameraPerm) Button(onClick = onRequestPerm) { Text("Izinkan Kamera") }
                 }
             }
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = expandedPanel != null,
                 enter = expandVertically(),
                 exit = shrinkVertically(),
@@ -2962,7 +2962,7 @@ private fun SosScreen(
                     if (!hasCameraPerm) Button(onClick = onRequestPerm) { Text("Izinkan Kamera") }
                 }
             }
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = expandedPanel != null,
                 enter = expandVertically(),
                 exit = shrinkVertically(),
