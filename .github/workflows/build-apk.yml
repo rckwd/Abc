@@ -1,4 +1,4 @@
-name: Build SRF V4 Native APK
+name: Build SRF V4 Native APK (LITE)
 
 on:
   push:
@@ -19,16 +19,16 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Set up Gradle
+      - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Build LITE Release APK (R8 + arm64-v8a)
+        run: gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Upload Debug APK
+      - name: Upload LITE Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: SRF-V4-Native-v4.6-Debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: SRF-V4-Native-SE-v4.9-r11.3-LITE
+          path: app/build/outputs/apk/release/app-release.apk
