@@ -167,7 +167,11 @@ class MainActivity : ComponentActivity() {
                     onSurface = Color(0xFF0F172A)
                 )
             }
-            CompositionLocalProvider(LocalDensity provides Density(baseDensity.density * uiScale, fontScale = uiScale)) {
+            val scaledDensity = Density(baseDensity.density * uiScale, fontScale = uiScale)
+            CompositionLocalProvider(
+                LocalDensity provides scaledDensity,
+                LocalAppScaledDensity provides scaledDensity
+            ) {
                 MaterialTheme(colorScheme = colorScheme) {
                     SrfApp(vm = vm, isDark = isDark)
                 }
@@ -1635,7 +1639,7 @@ private fun PaketScreen(paketList: List<PaketEntity>, scanList: List<ScanEntity>
 
     if (openSheet != null) {
         val isStatusSheet = openSheet == "STATUS"
-        Dialog(
+        ScaledDialog(
             onDismissRequest = { openSheet = null },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
@@ -2019,7 +2023,7 @@ private fun HomeStatusDialog(
         finalList.groupBy { it.toko.ifBlank { "Tanpa Toko" } }.entries.sortedByDescending { it.value.size }
     }
 
-    Dialog(
+    ScaledDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
@@ -2153,6 +2157,257 @@ private fun StatusChipBtn(label: String, selected: Boolean, activeColor: Color, 
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
         )
+    }
+}
+
+
+private val LocalAppScaledDensity = androidx.compose.runtime.compositionLocalOf<Density?> { null }
+
+@Composable
+private fun ScaledDialog(
+    onDismissRequest: () -> Unit,
+    properties: DialogProperties = DialogProperties(),
+    content: @Composable () -> Unit
+) {
+    val sd = LocalAppScaledDensity.current ?: LocalDensity.current
+    Dialog(onDismissRequest = onDismissRequest, properties = properties) {
+        CompositionLocalProvider(LocalDensity provides sd) {
+            content()
+        }
+    }
+}
+
+private fun cleanVariasiText(sku: String, variasi: String): String {
+    val raw = listOf(sku, variasi)
+        .map { it.trim() }
+        .filter { it.isNotBlank() && it != "-" }
+        .joinToString(" ")
+    return raw
+        .replace(Regex("[/|·•_,;]+"), " ")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+}
+
+private fun matchesSmartQuery(query: String, vararg fields: String): Boolean {
+    val q = query.trim().lowercase()
+    if (q.isEmpty()) return true
+    val tokens = q.split(Regex("[\\s/|·•_,;]+")).filter { it.isNotBlank() }
+    if (tokens.isEmpty()) return true
+    val haystack = fields.joinToString(" ").lowercase().replace(Regex("[/|·•_,;]+"), " ")
+    return tokens.all { haystack.contains(it) }
+}
+
+@Composable
+private fun CopyMiniBtn(
+    label: String = "Copy",
+    bgColor: Color = Color(0xFF334155),
+    textColor: Color = Color(0xFFE2E8F0),
+    onClick: () -> Unit
+) {
+    Surface(
+        color = bgColor,
+        shape = RoundedCornerShape(5.dp),
+        border = BorderStroke(0.5.dp, Color(0xFF475569)),
+        modifier = Modifier.clickable { onClick() }
+    ) {
+        Text(
+            text = label,
+            color = textColor,
+            fontSize = 8.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun SmartSearchBox(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String = "Cari SKU / warna / size / resi..."
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF0B1120), RoundedCornerShape(8.dp))
+            .border(1.dp, Color(0xFF334155), RoundedCornerShape(8.dp))
+            .padding(horizontal = 9.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        androidx.compose.foundation.text.BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 11.sp),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF38BDF8)),
+            modifier = Modifier.weight(1f),
+            decorationBox = { inner ->
+                Box {
+                    if (query.isEmpty()) {
+                        Text(placeholder, color = Color(0xFF64748B), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    inner()
+                }
+            }
+        )
+        if (query.isNotEmpty()) {
+            Icon(
+                Icons.Default.Close,
+                contentDescription = "Hapus",
+                tint = Color(0xFF94A3B8),
+                modifier = Modifier.size(14.dp).clickable { onQueryChange("") }
+            )
+        }
+    }
+}
+
+@Composable
+private fun BulkCopyBar(
+    totalCount: Int,
+    selectedCount: Int,
+    selectMode: Boolean,
+    onToggleSelectMode: () -> Unit,
+    onSelectAll: () -> Unit,
+    onClearSelection: () -> Unit,
+    onCopyResi: () -> Unit,
+    onCopyVariasi: () -> Unit,
+    onCopyBoth: () -> Unit,
+    showVariasi: Boolean = true
+) {
+    val scopeLabel = if (selectedCount > 0) "Pilihan ($selectedCount)" else "Semua ($totalCount)"
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            color = if (selectMode) Color(0xFF2563EB) else Color(0xFF1E293B),
+            shape = RoundedCornerShape(6.dp),
+            border = BorderStroke(0.8.dp, if (selectMode) Color(0xFF93C5FD) else Color(0xFF475569)),
+            modifier = Modifier.clickable { onToggleSelectMode() }
+        ) {
+            Text(
+                text = if (selectMode) "Pilih ON ($selectedCount)" else "Pilih",
+                color = Color.White,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+            )
+        }
+        if (selectMode) {
+            CopyMiniBtn("Semua", Color(0xFF1E293B), Color(0xFF38BDF8), onSelectAll)
+            if (selectedCount > 0) {
+                CopyMiniBtn("Reset", Color(0xFF1E293B), Color(0xFFFCA5A5), onClearSelection)
+            }
+        }
+        CopyMiniBtn("Copy Resi $scopeLabel", Color(0xFF1E3A5F), Color(0xFFBAE6FD), onCopyResi)
+        if (showVariasi) {
+            CopyMiniBtn("Copy Variasi", Color(0xFF064E3B), Color(0xFFA7F3D0), onCopyVariasi)
+            CopyMiniBtn("Copy Keduanya", Color(0xFF3B0764), Color(0xFFE9D5FF), onCopyBoth)
+        }
+    }
+}
+
+@Composable
+private fun CompactResiCopyCard(
+    resi: String,
+    variasiText: String,
+    platform: String = "",
+    kurir: String = "",
+    subMeta: String = "",
+    bgColor: Color = Color(0xFF1E293B),
+    borderColor: Color = Color(0xFF334155),
+    resiColor: Color = Color.White,
+    selectMode: Boolean = false,
+    selected: Boolean = false,
+    onToggleSelect: () -> Unit = {},
+    onCopyResi: () -> Unit,
+    onCopyVariasi: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null
+) {
+    Surface(
+        color = if (selected) Color(0xFF172554) else bgColor,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(if (selected) 1.dp else 0.6.dp, if (selected) Color(0xFF60A5FA) else borderColor),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = selectMode) { onToggleSelect() }
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            if (selectMode) {
+                Box(
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(if (selected) Color(0xFF2563EB) else Color(0xFF0F172A))
+                        .border(1.dp, if (selected) Color(0xFF93C5FD) else Color(0xFF64748B), RoundedCornerShape(4.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (selected) Text("✓", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+            if (platform.isNotBlank()) {
+                PlatformLogo(platform, 18)
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = resi,
+                        color = resiColor,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CopyMiniBtn("Copy", Color(0xFF1E3A5F), Color(0xFFBAE6FD), onCopyResi)
+                    if (kurir.isNotBlank()) CourierPill(kurir)
+                    if (onDelete != null) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Hapus",
+                            tint = Color(0xFFFCA5A5),
+                            modifier = Modifier.size(14.dp).clickable { onDelete() }
+                        )
+                    }
+                }
+                if (variasiText.isNotBlank() || subMeta.isNotBlank()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            text = variasiText.ifBlank { subMeta },
+                            color = Color(0xFFCBD5E1),
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (variasiText.isNotBlank() && onCopyVariasi != null) {
+                            CopyMiniBtn("Copy", Color(0xFF064E3B), Color(0xFFA7F3D0), onCopyVariasi)
+                        }
+                    }
+                    if (variasiText.isNotBlank() && subMeta.isNotBlank()) {
+                        Text(subMeta, color = Color(0xFF94A3B8), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -2428,17 +2683,41 @@ private fun ScanKirimScreen(
                     "SCAN_TODAY" -> Triple("SCAN HARI INI", scanHariIniList.size, "RIWAYAT")
                     else -> Triple("DIBATALKAN HARI INI", batalHariIniList.size, "BATAL")
                 }
+                val ctxKirim = LocalContext.current
+                var searchQuery by remember(panelKey) { mutableStateOf("") }
+                var selectMode by remember(panelKey) { mutableStateOf(false) }
+                var selectedIds by remember(panelKey) { mutableStateOf(setOf<String>()) }
+                val filteredDicetak = remember(dicetakList, searchQuery) {
+                    dicetakList.filter { matchesSmartQuery(searchQuery, it.resi, it.sku, it.variasi, it.toko, it.kurir) }
+                }
+                val filteredScanToday = remember(scanHariIniList, searchQuery) {
+                    scanHariIniList.filter { matchesSmartQuery(searchQuery, it.resi, it.sku, it.variasi, it.toko, it.kurir) }
+                }
+                val filteredBatal = remember(batalHariIniList, searchQuery) {
+                    batalHariIniList.filter { matchesSmartQuery(searchQuery, it.resi, it.sku, it.variasi, it.toko, it.kurir) }
+                }
+                val activeCount = when (panelKey) {
+                    "DICETAK" -> filteredDicetak.size
+                    "SCAN_TODAY" -> filteredScanToday.size
+                    else -> filteredBatal.size
+                }
+                val pairs = when (panelKey) {
+                    "DICETAK" -> filteredDicetak.map { Triple(it.uid, it.resi, cleanVariasiText(it.sku, it.variasi)) }
+                    "SCAN_TODAY" -> filteredScanToday.map { Triple(it.id.toString(), it.resi, cleanVariasiText(it.sku, it.variasi)) }
+                    else -> filteredBatal.map { Triple(it.uid, it.resi, cleanVariasiText(it.sku, it.variasi)) }
+                }
+                val targetPairs = if (selectedIds.isNotEmpty()) pairs.filter { it.first in selectedIds } else pairs
                 MechaBevelPanel(
                     accentColor = accentCol,
                     modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp),
                     forceDark = true
                 ) {
-                    Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("$pTitle ($pCount)", color = accentCol, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                            Text("$pTitle ($activeCount/$pCount)", color = accentCol, fontWeight = FontWeight.ExtraBold, fontSize = 11.5.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    "FILTER / POPUP",
+                                    "POPUP",
                                     color = Color.White,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
@@ -2459,54 +2738,84 @@ private fun ScanKirimScreen(
                                 )
                             }
                         }
-                        if (pCount == 0) {
+                        SmartSearchBox(query = searchQuery, onQueryChange = { searchQuery = it })
+                        if (pairs.isNotEmpty()) {
+                            BulkCopyBar(
+                                totalCount = pairs.size,
+                                selectedCount = selectedIds.size,
+                                selectMode = selectMode,
+                                onToggleSelectMode = {
+                                    selectMode = !selectMode
+                                    if (!selectMode) selectedIds = emptySet()
+                                },
+                                onSelectAll = { selectedIds = pairs.map { it.first }.toSet() },
+                                onClearSelection = { selectedIds = emptySet() },
+                                onCopyResi = {
+                                    copyToClipboard(ctxKirim, "Resi", targetPairs.joinToString("\n") { it.second })
+                                },
+                                onCopyVariasi = {
+                                    copyToClipboard(ctxKirim, "Variasi", targetPairs.map { it.third }.filter { it.isNotBlank() }.joinToString("\n"))
+                                },
+                                onCopyBoth = {
+                                    copyToClipboard(ctxKirim, "Resi & Variasi", targetPairs.joinToString("\n") { if (it.third.isNotBlank()) "${it.second} ${it.third}" else it.second })
+                                }
+                            )
+                        }
+                        if (activeCount == 0) {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Kosong.", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                Text("Tidak ada data cocok.", color = Color(0xFF94A3B8), fontSize = 12.sp)
                             }
                         } else {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
+                            LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 when (panelKey) {
-                                    "DICETAK" -> items(dicetakList, key = { it.uid }) { p ->
-                                        val skuLine = listOf(p.sku, p.variasi).map { it.trim() }.filter { it.isNotBlank() && it != "-" }.joinToString(" · ")
-                                        Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                            Row(modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                PlatformLogo(p.platform, 18)
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(p.resi, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                    if (skuLine.isNotBlank()) Text(skuLine, color = Color(0xFFCBD5E1), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                }
-                                                CourierPill(p.kurir)
-                                            }
-                                        }
+                                    "DICETAK" -> items(filteredDicetak, key = { it.uid }) { p ->
+                                        val varText = cleanVariasiText(p.sku, p.variasi)
+                                        val qtyNum = p.qty.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                                        CompactResiCopyCard(
+                                            resi = p.resi,
+                                            variasiText = varText,
+                                            platform = p.platform,
+                                            kurir = p.kurir,
+                                            subMeta = if (qtyNum > 1) "ISI $qtyNum" else "",
+                                            selectMode = selectMode,
+                                            selected = p.uid in selectedIds,
+                                            onToggleSelect = { selectedIds = if (p.uid in selectedIds) selectedIds - p.uid else selectedIds + p.uid },
+                                            onCopyResi = { copyToClipboard(ctxKirim, "Resi", p.resi) },
+                                            onCopyVariasi = { copyToClipboard(ctxKirim, "Variasi", varText) }
+                                        )
                                     }
-                                    "SCAN_TODAY" -> items(scanHariIniList, key = { it.id }) { s ->
-                                        val skuLine = listOf(s.sku, s.variasi).map { it.trim() }.filter { it.isNotBlank() && it != "-" }.joinToString(" · ")
-                                        Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                            Row(modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                PlatformLogo(s.platform, 18)
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(s.resi, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                    Text("${formatTime(s.waktu)}${if (skuLine.isNotBlank()) " · $skuLine" else ""}", color = Color(0xFFCBD5E1), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                }
-                                                CourierPill(s.kurir)
-                                            }
-                                        }
+                                    "SCAN_TODAY" -> items(filteredScanToday, key = { it.id }) { s ->
+                                        val keyId = s.id.toString()
+                                        val varText = cleanVariasiText(s.sku, s.variasi)
+                                        CompactResiCopyCard(
+                                            resi = s.resi,
+                                            variasiText = varText,
+                                            platform = s.platform,
+                                            kurir = s.kurir,
+                                            subMeta = formatTime(s.waktu),
+                                            selectMode = selectMode,
+                                            selected = keyId in selectedIds,
+                                            onToggleSelect = { selectedIds = if (keyId in selectedIds) selectedIds - keyId else selectedIds + keyId },
+                                            onCopyResi = { copyToClipboard(ctxKirim, "Resi", s.resi) },
+                                            onCopyVariasi = { copyToClipboard(ctxKirim, "Variasi", varText) }
+                                        )
                                     }
-                                    else -> items(batalHariIniList, key = { it.uid }) { p ->
-                                        val skuLine = listOf(p.sku, p.variasi).map { it.trim() }.filter { it.isNotBlank() && it != "-" }.joinToString(" · ")
-                                        Surface(color = Color(0xFF2B1218), border = BorderStroke(0.5.dp, Color(0xFFEF4444)), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                            Row(modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                PlatformLogo(p.platform, 18)
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(p.resi, color = Color(0xFFFCA5A5), fontWeight = FontWeight.Bold, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                    if (skuLine.isNotBlank()) Text(skuLine, color = Color(0xFFFECACA), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                }
-                                                CourierPill(p.kurir)
-                                            }
-                                        }
+                                    else -> items(filteredBatal, key = { it.uid }) { p ->
+                                        val varText = cleanVariasiText(p.sku, p.variasi)
+                                        CompactResiCopyCard(
+                                            resi = p.resi,
+                                            variasiText = varText,
+                                            platform = p.platform,
+                                            kurir = p.kurir,
+                                            bgColor = Color(0xFF2B1218),
+                                            borderColor = Color(0xFFEF4444),
+                                            resiColor = Color(0xFFFCA5A5),
+                                            selectMode = selectMode,
+                                            selected = p.uid in selectedIds,
+                                            onToggleSelect = { selectedIds = if (p.uid in selectedIds) selectedIds - p.uid else selectedIds + p.uid },
+                                            onCopyResi = { copyToClipboard(ctxKirim, "Resi", p.resi) },
+                                            onCopyVariasi = { copyToClipboard(ctxKirim, "Variasi", varText) }
+                                        )
                                     }
                                 }
                             }
@@ -2633,9 +2942,7 @@ private fun ScanReturScreen(
             AutoTogglePill("Auto Kirim", settings.autoPushRetur, Modifier.weight(1f)) {
                 vm.updateSettings { it.copy(autoPushRetur = !it.autoPushRetur) }
             }
-            if (!settings.autoPullRetur) {
-                MiniTopBtn(if (isSyncing) "..." else "↓ TARIK", Color(0xFF0284C7)) { vm.pullData(mode = "retur") }
-            }
+
         }
 
         Row(
@@ -2742,16 +3049,24 @@ private fun ScanReturScreen(
                     "GAGAL" -> Triple("GAGAL / RTS", gagalList, Color(0xFFFBBF24))
                     else -> Triple("BATAL SUDAH DISCAN", batalList, Color(0xFFF87171))
                 }
+                val ctxRetur = LocalContext.current
+                var searchQuery by remember(panelKey) { mutableStateOf("") }
+                var selectMode by remember(panelKey) { mutableStateOf(false) }
+                var selectedIds by remember(panelKey) { mutableStateOf(setOf<String>()) }
+                val filteredList = remember(pList, searchQuery) {
+                    pList.filter { matchesSmartQuery(searchQuery, it.resi, it.sku, it.variasi, it.toko, it.kurir) }
+                }
+                val targetList = if (selectedIds.isNotEmpty()) filteredList.filter { it.uid in selectedIds } else filteredList
                 MechaBevelPanel(
                     accentColor = accentCol,
                     modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp),
                     forceDark = true
                 ) {
-                    Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("$pTitle (${pList.size})", color = accentCol, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                            Text("$pTitle (${filteredList.size}/${pList.size})", color = accentCol, fontWeight = FontWeight.ExtraBold, fontSize = 11.5.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("FILTER / POPUP", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                                Text("POPUP", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
                                     expandedPanel = null
                                     showSheet = panelKey
                                 })
@@ -2761,24 +3076,42 @@ private fun ScanReturScreen(
                                 })
                             }
                         }
-                        if (pList.isEmpty()) {
+                        SmartSearchBox(query = searchQuery, onQueryChange = { searchQuery = it })
+                        if (filteredList.isNotEmpty()) {
+                            BulkCopyBar(
+                                totalCount = filteredList.size,
+                                selectedCount = selectedIds.size,
+                                selectMode = selectMode,
+                                onToggleSelectMode = {
+                                    selectMode = !selectMode
+                                    if (!selectMode) selectedIds = emptySet()
+                                },
+                                onSelectAll = { selectedIds = filteredList.map { it.uid }.toSet() },
+                                onClearSelection = { selectedIds = emptySet() },
+                                onCopyResi = { copyToClipboard(ctxRetur, "Resi", targetList.joinToString("\n") { it.resi }) },
+                                onCopyVariasi = { copyToClipboard(ctxRetur, "Variasi", targetList.map { cleanVariasiText(it.sku, it.variasi) }.filter { it.isNotBlank() }.joinToString("\n")) },
+                                onCopyBoth = { copyToClipboard(ctxRetur, "Resi & Variasi", targetList.joinToString("\n") { val v = cleanVariasiText(it.sku, it.variasi); if (v.isNotBlank()) "${it.resi} $v" else it.resi }) }
+                            )
+                        }
+                        if (filteredList.isEmpty()) {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Kosong.", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                Text("Tidak ada data cocok.", color = Color(0xFF94A3B8), fontSize = 12.sp)
                             }
                         } else {
                             LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                items(pList, key = { it.uid }) { p ->
-                                    val skuLine = listOf(p.sku, p.variasi).map { it.trim() }.filter { it.isNotBlank() && it != "-" }.joinToString(" · ")
-                                    Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                        Row(modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            PlatformLogo(p.platform, 18)
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(p.resi, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                if (skuLine.isNotBlank()) Text(skuLine, color = Color(0xFFCBD5E1), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            }
-                                            CourierPill(p.kurir)
-                                        }
-                                    }
+                                items(filteredList, key = { it.uid }) { p ->
+                                    val varText = cleanVariasiText(p.sku, p.variasi)
+                                    CompactResiCopyCard(
+                                        resi = p.resi,
+                                        variasiText = varText,
+                                        platform = p.platform,
+                                        kurir = p.kurir,
+                                        selectMode = selectMode,
+                                        selected = p.uid in selectedIds,
+                                        onToggleSelect = { selectedIds = if (p.uid in selectedIds) selectedIds - p.uid else selectedIds + p.uid },
+                                        onCopyResi = { copyToClipboard(ctxRetur, "Resi", p.resi) },
+                                        onCopyVariasi = { copyToClipboard(ctxRetur, "Variasi", varText) }
+                                    )
                                 }
                             }
                         }
@@ -2979,14 +3312,24 @@ private fun SosScreen(
                     "SOS" -> "SOS LOKAL (${sosList.size})"
                     else -> "UPDATE SHEET (${antreanKeluar.size})"
                 }
+                val ctxSos = LocalContext.current
+                var searchQuery by remember(panelKey) { mutableStateOf("") }
+                var selectMode by remember(panelKey) { mutableStateOf(false) }
+                var selectedIds by remember(panelKey) { mutableStateOf(setOf<String>()) }
+                val filteredSos = remember(sosList, searchQuery) {
+                    sosList.filter { matchesSmartQuery(searchQuery, it.resi, it.kurir, it.reason) }
+                }
+                val filteredAntrean = remember(antreanKeluar, searchQuery) {
+                    antreanKeluar.filter { matchesSmartQuery(searchQuery, it.resi, it.sku, it.variasi, it.toko, it.kurir) }
+                }
                 MechaBevelPanel(
                     accentColor = accentCol,
                     modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp),
                     forceDark = true
                 ) {
-                    Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(header, color = accentCol, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                            Text(header, color = accentCol, fontWeight = FontWeight.ExtraBold, fontSize = 11.5.sp)
                             Text("TUTUP", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
                                 expandedPanel = null
                                 vm.feedback.playHudToggle(settings, false)
@@ -2994,39 +3337,81 @@ private fun SosScreen(
                         }
                         when (panelKey) {
                             "SOS" -> {
-                                if (sosList.isEmpty()) {
+                                SmartSearchBox(query = searchQuery, onQueryChange = { searchQuery = it }, placeholder = "Cari resi / kurir / keterangan...")
+                                if (filteredSos.isNotEmpty()) {
+                                    val tgt = if (selectedIds.isNotEmpty()) filteredSos.filter { it.resi in selectedIds } else filteredSos
+                                    BulkCopyBar(
+                                        totalCount = filteredSos.size,
+                                        selectedCount = selectedIds.size,
+                                        selectMode = selectMode,
+                                        onToggleSelectMode = { selectMode = !selectMode; if (!selectMode) selectedIds = emptySet() },
+                                        onSelectAll = { selectedIds = filteredSos.map { it.resi }.toSet() },
+                                        onClearSelection = { selectedIds = emptySet() },
+                                        onCopyResi = { copyToClipboard(ctxSos, "Resi SOS", tgt.joinToString("\n") { it.resi }) },
+                                        onCopyVariasi = {},
+                                        onCopyBoth = {},
+                                        showVariasi = false
+                                    )
+                                }
+                                if (filteredSos.isEmpty()) {
                                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Kosong.", color = Color(0xFF94A3B8), fontSize = 12.sp) }
                                 } else {
                                     LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        items(sosList, key = { it.resi }) { item ->
-                                            Surface(color = if (item.isRed) Color(0xFF2B1218) else Color(0xFF1E293B), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                                Row(modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        Text(item.resi, color = if (item.isRed) Color(0xFFFCA5A5) else Color.White, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                        if (item.reason.isNotBlank()) Text(item.reason, color = Color(0xFFCBD5E1), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                    }
-                                                    CourierPill(item.kurir)
-                                                }
-                                            }
+                                        items(filteredSos, key = { it.resi }) { item ->
+                                            CompactResiCopyCard(
+                                                resi = item.resi,
+                                                variasiText = "",
+                                                platform = item.platform,
+                                                kurir = item.kurir,
+                                                subMeta = item.reason,
+                                                bgColor = if (item.isRed) Color(0xFF2B1218) else Color(0xFF1E293B),
+                                                borderColor = if (item.isRed) Color(0xFFEF4444) else Color(0xFF334155),
+                                                resiColor = if (item.isRed) Color(0xFFFCA5A5) else Color.White,
+                                                selectMode = selectMode,
+                                                selected = item.resi in selectedIds,
+                                                onToggleSelect = { selectedIds = if (item.resi in selectedIds) selectedIds - item.resi else selectedIds + item.resi },
+                                                onCopyResi = { copyToClipboard(ctxSos, "Resi", item.resi) },
+                                                onDelete = { vm.deleteSos(item.resi) }
+                                            )
                                         }
                                     }
                                 }
                             }
                             "ANTREAN" -> {
-                                if (antreanKeluar.isEmpty()) {
+                                SmartSearchBox(query = searchQuery, onQueryChange = { searchQuery = it })
+                                if (filteredAntrean.isNotEmpty()) {
+                                    val tgt = if (selectedIds.isNotEmpty()) filteredAntrean.filter { it.id.toString() in selectedIds } else filteredAntrean
+                                    BulkCopyBar(
+                                        totalCount = filteredAntrean.size,
+                                        selectedCount = selectedIds.size,
+                                        selectMode = selectMode,
+                                        onToggleSelectMode = { selectMode = !selectMode; if (!selectMode) selectedIds = emptySet() },
+                                        onSelectAll = { selectedIds = filteredAntrean.map { it.id.toString() }.toSet() },
+                                        onClearSelection = { selectedIds = emptySet() },
+                                        onCopyResi = { copyToClipboard(ctxSos, "Resi", tgt.joinToString("\n") { it.resi }) },
+                                        onCopyVariasi = { copyToClipboard(ctxSos, "Variasi", tgt.map { cleanVariasiText(it.sku, it.variasi) }.filter { it.isNotBlank() }.joinToString("\n")) },
+                                        onCopyBoth = { copyToClipboard(ctxSos, "Resi & Variasi", tgt.joinToString("\n") { val v = cleanVariasiText(it.sku, it.variasi); if (v.isNotBlank()) "${it.resi} $v" else it.resi }) }
+                                    )
+                                }
+                                if (filteredAntrean.isEmpty()) {
                                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Kosong.", color = Color(0xFF94A3B8), fontSize = 12.sp) }
                                 } else {
                                     LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        items(antreanKeluar, key = { it.id }) { s ->
-                                            Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                                Row(modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        Text(s.resi, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                        Text(formatTime(s.waktu), color = Color(0xFFCBD5E1), fontSize = 10.sp)
-                                                    }
-                                                    CourierPill(s.kurir)
-                                                }
-                                            }
+                                        items(filteredAntrean, key = { it.id }) { s ->
+                                            val keyId = s.id.toString()
+                                            val varText = cleanVariasiText(s.sku, s.variasi)
+                                            CompactResiCopyCard(
+                                                resi = s.resi,
+                                                variasiText = varText,
+                                                platform = s.platform,
+                                                kurir = s.kurir,
+                                                subMeta = formatTime(s.waktu),
+                                                selectMode = selectMode,
+                                                selected = keyId in selectedIds,
+                                                onToggleSelect = { selectedIds = if (keyId in selectedIds) selectedIds - keyId else selectedIds + keyId },
+                                                onCopyResi = { copyToClipboard(ctxSos, "Resi", s.resi) },
+                                                onCopyVariasi = { copyToClipboard(ctxSos, "Variasi", varText) }
+                                            )
                                         }
                                     }
                                 }
@@ -3115,7 +3500,7 @@ private fun SosListDialog(
     onDismiss: () -> Unit
 ) {
     val redCount = sosList.count { it.isRed }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    ScaledDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             color = Color(0xFF0F172A),
             shape = RoundedCornerShape(16.dp),
@@ -3178,7 +3563,7 @@ private fun ScanListDialog(title: String, items: List<ScanEntity>, onDelete: (Lo
             matchMiniMp(s.platform, mpFilter) && (courierFilter == "ALL" || s.kurir.equals(courierFilter, ignoreCase = true))
         }
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    ScaledDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             color = Color(0xFF0F172A),
             shape = RoundedCornerShape(16.dp),
@@ -3311,26 +3696,33 @@ private fun SimplePaketDialog(
     seenBatalResis: Set<String> = emptySet(),
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     var dateFilter by remember { mutableStateOf(if (isBatalFilter) "HARI_INI" else "SEMUA") }
     var mpFilter by remember { mutableStateOf("ALL") }
     var courierFilter by remember { mutableStateOf("ALL") }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(setOf<String>()) }
     val couriers = remember(items) { items.map { it.kurir.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
-    val filtered = remember(items, dateFilter, mpFilter, courierFilter, isBatalFilter, seenBatalResis) {
+    val filtered = remember(items, dateFilter, mpFilter, courierFilter, isBatalFilter, seenBatalResis, searchQuery) {
         items.filter { p ->
             val okDate = if (!isBatalFilter) true else if (dateFilter == "HARI_INI") isBatalHariIniUnseen(p, seenBatalResis) else isBatalInDateFilter(p, dateFilter)
-            okDate && matchMiniMp(p.platform, mpFilter) && (courierFilter == "ALL" || p.kurir.equals(courierFilter, ignoreCase = true))
+            okDate && matchMiniMp(p.platform, mpFilter) &&
+                (courierFilter == "ALL" || p.kurir.equals(courierFilter, ignoreCase = true)) &&
+                matchesSmartQuery(searchQuery, p.resi, p.sku, p.variasi, p.toko, p.kurir)
         }
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    val targetList = if (selectedIds.isNotEmpty()) filtered.filter { it.uid in selectedIds } else filtered
+    ScaledDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             color = Color(0xFF0F172A),
             shape = RoundedCornerShape(16.dp),
             border = BorderStroke(1.dp, Color(0xFF334155)),
-            modifier = Modifier.fillMaxWidth(0.94f).heightIn(max = 580.dp)
+            modifier = Modifier.fillMaxWidth(0.94f).heightIn(max = 620.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (isBatalFilter) "$title · ${filtered.size}" else title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                    Text("$title · ${filtered.size}", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                     TextButton(onClick = onDismiss) { Text("TUTUP", color = Color(0xFFCBD5E1)) }
                 }
                 if (isBatalFilter) {
@@ -3348,6 +3740,7 @@ private fun SimplePaketDialog(
                         }
                     }
                 }
+                SmartSearchBox(query = searchQuery, onQueryChange = { searchQuery = it })
                 if (items.isNotEmpty()) {
                     MiniMpCourierFilters(
                         mpFilter = mpFilter,
@@ -3357,37 +3750,38 @@ private fun SimplePaketDialog(
                         onCourierChange = { courierFilter = it }
                     )
                 }
+                if (filtered.isNotEmpty()) {
+                    BulkCopyBar(
+                        totalCount = filtered.size,
+                        selectedCount = selectedIds.size,
+                        selectMode = selectMode,
+                        onToggleSelectMode = { selectMode = !selectMode; if (!selectMode) selectedIds = emptySet() },
+                        onSelectAll = { selectedIds = filtered.map { it.uid }.toSet() },
+                        onClearSelection = { selectedIds = emptySet() },
+                        onCopyResi = { copyToClipboard(context, "Resi", targetList.joinToString("\n") { it.resi }) },
+                        onCopyVariasi = { copyToClipboard(context, "Variasi", targetList.map { cleanVariasiText(it.sku, it.variasi) }.filter { it.isNotBlank() }.joinToString("\n")) },
+                        onCopyBoth = { copyToClipboard(context, "Resi & Variasi", targetList.joinToString("\n") { val v = cleanVariasiText(it.sku, it.variasi); if (v.isNotBlank()) "${it.resi} $v" else it.resi }) }
+                    )
+                }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.weight(1f, fill = false)) {
                     if (filtered.isEmpty()) {
-                        item { Text("Tidak ada paket.", color = Color(0xFF94A3B8), fontSize = 12.sp, modifier = Modifier.padding(16.dp)) }
+                        item { Text("Tidak ada paket cocok.", color = Color(0xFF94A3B8), fontSize = 12.sp, modifier = Modifier.padding(16.dp)) }
                     }
                     items(filtered, key = { it.uid }) { p ->
-                        val skuLine = listOf(p.sku, p.variasi).map { it.trim() }.filter { it.isNotBlank() && it != "-" }.joinToString(" · ")
+                        val varText = cleanVariasiText(p.sku, p.variasi)
                         val qtyNum = p.qty.toIntOrNull()?.coerceAtLeast(1) ?: 1
-                        Surface(
-                            color = Color(0xFF1E293B),
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, Color(0xFF334155)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                PlatformLogo(p.platform, 18)
-                                Spacer(Modifier.width(8.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(p.resi, color = Color.White, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    if (skuLine.isNotBlank()) {
-                                        Text(skuLine, color = Color(0xFFCBD5E1), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                    Text(
-                                        text = "${p.status.ifBlank { "-" }} · ISI $qtyNum",
-                                        color = if (qtyNum > 1) Color(0xFFFBBF24) else Color(0xFF94A3B8),
-                                        fontSize = 9.5.sp,
-                                        fontWeight = if (qtyNum > 1) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                }
-                                CourierPill(p.kurir)
-                            }
-                        }
+                        CompactResiCopyCard(
+                            resi = p.resi,
+                            variasiText = varText,
+                            platform = p.platform,
+                            kurir = p.kurir,
+                            subMeta = "${p.status.ifBlank { "-" }} · ISI $qtyNum",
+                            selectMode = selectMode,
+                            selected = p.uid in selectedIds,
+                            onToggleSelect = { selectedIds = if (p.uid in selectedIds) selectedIds - p.uid else selectedIds + p.uid },
+                            onCopyResi = { copyToClipboard(context, "Resi", p.resi) },
+                            onCopyVariasi = { copyToClipboard(context, "Variasi", varText) }
+                        )
                     }
                 }
             }
